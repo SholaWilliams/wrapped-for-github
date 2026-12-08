@@ -17,3 +17,6 @@
 # Fontshare FFL forbids redistribution through repositories. Download the official files locally.
 /web/public/fonts/
 /.taste-skill/
+
+# Launch video output (not part of the app).
+/brag-output/

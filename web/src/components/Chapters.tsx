@@ -5,6 +5,7 @@ import type { ActivityKind, CalendarCell, CoverageStatus, PeriodAnalytics, Repos
 import { cellState, cellValue, fullDate, month, n, plural, recordFigure, shiftDay, shortDate, zoneName } from '../lib/format.ts';
 import type { ShareCard } from '../lib/share-image.ts';
 import { percent } from '../lib/stack.ts';
+import { useSeen } from '../lib/motion.ts';
 import { Link } from '../lib/router.tsx';
 import { HourStrip, dayMarks } from './DayDetail.tsx';
 import { RepoName } from './Stack.tsx';
@@ -70,14 +71,15 @@ export function MonthChapter({ year, best, cells }: { year: number; best: { mont
   const bars = monthBars(year, cells);
   const max = Math.max(1, ...bars.map(b => b.value ?? 0));
   const missing = bars.filter(b => b.value === null);
+  const [ref, seen] = useSeen<HTMLDivElement>(0.5);
   return (
     <section id="month" className="ch rise" aria-labelledby="month-title">
       <h2 id="month-title" className="day-date">{month(best.month)}</h2>
       <p className="lead">{plural(best.count, 'contribution')} in {month(best.month)}, your busiest month.</p>
       <figure className="story-mbars">
-        <div className="story-mbars-row">
-          {bars.map(b => {
-            const style = { '--v': (b.value ?? 0) / max } as CSSProperties;
+        <div ref={ref} className={`story-mbars-row grows${seen ? ' seen' : ''}`}>
+          {bars.map((b, i) => {
+            const style = { '--v': (b.value ?? 0) / max, '--i': i } as CSSProperties;
             const inner = (
               <>
                 <span className="story-mbar-value num" aria-hidden="true">{b.value === null ? '' : n(b.value)}</span>
@@ -147,10 +149,11 @@ function ProjectRows({ period }: { period: PeriodAnalytics }) {
   const parts = [...top.map((r, i) => ({ id: r.repositoryId, share: r.recordShare, tone: TONES[i % 4] })),
     ...(rest > 0.0005 ? [{ id: 0, share: rest, tone: 'var(--muted)' }] : [])];
   const summary = top.map(r => `${names.get(r.repositoryId)?.fullName ?? 'Unknown repository'} ${percent(r.recordShare)}`).join(', ');
+  const [ref, seen] = useSeen<HTMLDivElement>(0.5);
   return (
     <>
       <figure className="story-share">
-        <div className="story-share-bar" role="img" aria-label={`Share of records by repository: ${summary}${rest > 0.0005 ? `, other ${percent(rest)}` : ''}`}>
+        <div ref={ref} className={`story-share-bar grows${seen ? ' seen' : ''}`} role="img" aria-label={`Share of records by repository: ${summary}${rest > 0.0005 ? `, other ${percent(rest)}` : ''}`}>
           {parts.map(p => <i key={p.id} style={{ '--s': p.share, background: p.tone } as CSSProperties} />)}
         </div>
         <details className="as-table">

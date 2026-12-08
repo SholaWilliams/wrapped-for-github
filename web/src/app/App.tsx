@@ -4,18 +4,19 @@ import { ApiError, api } from '../lib/api.ts';
 import { Link, focusPending, headingFocused, navigate, usePath } from '../lib/router.tsx';
 import Landing from '../routes/Landing.tsx';
 import NotFound from '../routes/NotFound.tsx';
+import { pages } from '../lib/pages.ts';
 
-const StoryAllTime = lazy(() => import('../routes/StoryAllTime.tsx'));
-const StoryYear = lazy(() => import('../routes/StoryYear.tsx'));
-const ExploreCalendar = lazy(() => import('../routes/ExploreCalendar.tsx'));
-const ExploreStack = lazy(() => import('../routes/ExploreStack.tsx'));
-const ExploreCalendarAll = lazy(() => import('../routes/ExploreCalendarAll.tsx'));
-const ExploreRepositories = lazy(() => import('../routes/ExploreRepositories.tsx'));
-const ExploreRepository = lazy(() => import('../routes/ExploreRepository.tsx'));
-const ExploreAnalytics = lazy(() => import('../routes/ExploreAnalytics.tsx'));
-const ExploreCompare = lazy(() => import('../routes/ExploreCompare.tsx'));
-const ExploreTimeline = lazy(() => import('../routes/ExploreTimeline.tsx'));
-const DayPage = lazy(() => import('../routes/DayPage.tsx'));
+const StoryAllTime = lazy(pages.StoryAllTime);
+const StoryYear = lazy(pages.StoryYear);
+const ExploreCalendar = lazy(pages.ExploreCalendar);
+const ExploreStack = lazy(pages.ExploreStack);
+const ExploreCalendarAll = lazy(pages.ExploreCalendarAll);
+const ExploreRepositories = lazy(pages.ExploreRepositories);
+const ExploreRepository = lazy(pages.ExploreRepository);
+const ExploreAnalytics = lazy(pages.ExploreAnalytics);
+const ExploreCompare = lazy(pages.ExploreCompare);
+const ExploreTimeline = lazy(pages.ExploreTimeline);
+const DayPage = lazy(pages.DayPage);
 const Search = lazy(() => import('../components/Search.tsx'));
 
 function Redirect({ to }: { to: () => Promise<string> }) {

@@ -27,6 +27,7 @@
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --t-press: 140ms;
   --t-hover: 180ms;
   --t-ui: 240ms;
@@ -91,7 +92,17 @@ table { border-collapse: collapse; }
 
 /* Motion: everything below runs only when motion is allowed. The reduced state is the finished state. */
 @media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--t-ui); }
+  /* Page changes: the outgoing page lifts away; the new one settles from a hair above full size. Scale never drops
+     below 1, so no edges show. The new page does not move up here: main > * below already does that. */
+  ::view-transition-old(root) { animation: page-leave var(--t-ui) var(--ease-in-out) both; }
+  ::view-transition-new(root) { animation: page-settle var(--t-ui) var(--ease-out) both; }
+  .button svg { transition: transform var(--t-hover) var(--ease-spring); }
+  .button:hover svg { transform: translateX(3px); }
+  /* Each page's content eases in when it mounts, also after the loading skeleton. Backwards fill only: once done,
+     no transform stays behind, so position: fixed drawers inside a page still pin to the viewport. */
+  main > :not(.skeleton) { animation: page-enter var(--t-ui) var(--ease-out) backwards; }
+  /* In-page links on a story page (Begin, chapter links) scroll smoothly. router.tsx jumps to the top instantly. */
+  html:has(.story) { scroll-behavior: smooth; }
   @supports (animation-timeline: view()) {
     .leaves { animation: monument-leave linear both; animation-timeline: view(); animation-range: exit 0% exit 100%; transform-origin: 0 100%; }
     .arrives { animation: monument-arrive linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; transform-origin: 0 100%; }
@@ -101,6 +112,9 @@ table { border-collapse: collapse; }
     .rise > :nth-child(n + 4) { animation-range: entry 25% entry 85%; }
   }
 }
+@keyframes page-leave { to { opacity: 0; transform: scale(1.02); } }
+@keyframes page-settle { from { opacity: 0; transform: scale(1.008); } }
+@keyframes page-enter { from { opacity: 0; transform: translateY(8px); } }
 @keyframes monument-leave { to { transform: scale(0.94); } }
 @keyframes monument-arrive { from { transform: scale(0.94); } }
-@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(24px) scale(0.97); } }
