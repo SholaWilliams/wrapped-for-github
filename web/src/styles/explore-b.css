@@ -1,0 +1,84 @@
+/* Analytics, compare and search. Prefix xb-. */
+
+/* ---------- Shared page parts ---------- */
+.xb-title { font-size: var(--step-lead); padding: 8px var(--margin) 16px; max-width: none; }
+.xb-message { padding: 8px var(--margin) 0; max-width: 60ch; }
+.xb-links { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: var(--step-small); }
+.xb-more { justify-self: start; min-height: 44px; padding: 10px 16px; background: var(--surface); font-size: var(--step-small); font-weight: 500; }
+.xb-more:hover { background: var(--ink); color: var(--bg); }
+
+/* ---------- Analytics ---------- */
+.xb-months { display: flex; flex-wrap: wrap; gap: 4px; }
+.xb-months a { min-height: 44px; min-width: 44px; padding: 10px 12px; display: grid; place-items: center; text-decoration: none; font-size: var(--step-small); font-weight: 500; background: var(--surface); }
+.xb-months a:hover { background: var(--ink); color: var(--bg); }
+.xb-months a[aria-current] { background: var(--field, var(--ink)); color: var(--field-ink, var(--bg)); }
+
+.xb-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 28px 32px; padding: 0; }
+.xb-metric { min-width: 0; display: grid; gap: 4px; align-content: start; }
+.xb-metric dt { font-size: var(--step-small); color: var(--muted); }
+.xb-metric dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.xb-metric dd .note { display: block; font-weight: 400; }
+.xb-big { font: 700 clamp(2rem, 1.4rem + 2.4vw, 3.25rem) / 1 var(--display); letter-spacing: -0.03em; }
+
+.xb-days { display: grid; gap: 8px; max-width: 720px; }
+.xb-days-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; font-size: var(--step-small); }
+.xb-days-bars > div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.xb-days-bars i { display: block; width: 100%; min-height: 2px; height: calc(var(--v) * 180px); background: var(--field, var(--ink)); }
+
+.xb-kinds { list-style: none; padding: 0; display: grid; gap: 4px; max-width: 560px; }
+.xb-kinds li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 40px; box-shadow: inset 0 -1px 0 var(--surface); }
+.xb-kinds i, .xb-swatch { width: 12px; height: 12px; display: inline-block; flex: none; }
+.xb-figure { font-weight: 500; text-align: right; }
+.xb-swatch { margin-right: 10px; }
+
+/* ---------- Compare ---------- */
+.xb-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; padding: 8px var(--margin) 16px; max-width: none; }
+.xb-pair-year {
+  background: var(--field); color: var(--field-ink); padding: 20px clamp(10px, 3vw, 40px);
+  font: 700 clamp(1.5rem, 8.5vw, 8rem) / 0.9 var(--display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums;
+}
+.xb-pickers { display: flex; flex-wrap: wrap; gap: 16px; padding: 0 var(--margin) 24px; }
+.xb-pickers label { display: grid; gap: 4px; font-size: var(--step-small); color: var(--muted); }
+.xb-pickers select { min-height: 44px; min-width: 140px; padding: 8px 12px; border: 0; background: var(--surface); color: var(--ink); font: inherit; }
+
+.xb-changes .xb-signed { font-weight: 500; }
+.xb-changes th[scope='row'] { white-space: nowrap; }
+
+.xb-diverge { display: grid; gap: 8px; max-width: 720px; }
+.xb-diverge ol { list-style: none; padding: 0; display: grid; gap: 6px; --up: #0a8a9c; --down: #d65b1a; }
+.xb-diverge li { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 4.5rem; gap: 12px; align-items: center; font-size: var(--step-small); }
+.xb-track { position: relative; height: 24px; }
+.xb-track::before { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #8a8a8a; }
+.xb-track i { position: absolute; top: 0; bottom: 0; width: calc(var(--v) * 50%); }
+.xb-up .xb-track i { left: 50%; background: var(--up); }
+.xb-down .xb-track i { right: 50%; background: var(--down); }
+.xb-val { text-align: right; }
+
+.xb-trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 32px 24px; }
+.xb-trends > div { min-width: 0; display: grid; gap: 8px; align-content: start; }
+.xb-trends h3 { font-size: var(--step-body); }
+.xb-trends ul { list-style: none; padding: 0; display: grid; gap: 8px; font-size: var(--step-small); }
+.xb-trends li { overflow-wrap: anywhere; }
+.xb-trends li .note { display: block; }
+
+/* ---------- Search ---------- */
+.xb-search-button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 14px 0; font-weight: 500; }
+.xb-search-button:hover .xb-search-label { text-decoration: underline; text-decoration-thickness: 3px; }
+@media (max-width: 520px) {
+  .xb-search-button { min-width: 44px; justify-content: center; }
+  .xb-search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.xb-search { border: 0; padding: 0; margin: 10vh auto 0; width: min(560px, calc(100% - 2 * var(--margin))); max-height: 80dvh; background: var(--bg); color: var(--ink); box-shadow: var(--shadow); overflow: auto; }
+.xb-search::backdrop { background: rgb(0 0 0 / 0.4); }
+.xb-search-box { display: grid; gap: 12px; padding: 20px; }
+.xb-search-title { font-weight: 500; }
+.xb-search input { width: 100%; min-height: 48px; padding: 10px 14px; border: 0; background: var(--surface); }
+.xb-search input:focus-visible { outline: 3px solid var(--accent); outline-offset: 0; }
+.xb-search-list { list-style: none; padding: 0; display: grid; gap: 2px; max-height: 40dvh; overflow-y: auto; }
+.xb-search-list[hidden] { display: none; }
+.xb-search-list li { display: grid; gap: 2px; padding: 10px 14px; min-height: 48px; cursor: pointer; background: var(--surface); }
+.xb-search-list li[aria-selected='true'] { background: var(--ink); color: var(--bg); }
+.xb-search-list li[aria-selected='true'] .note { color: inherit; }
+.xb-hit-label { overflow-wrap: anywhere; font-weight: 500; }
+kbd { font: inherit; padding: 0 6px; background: var(--surface); }
+@media (max-width: 520px) { table.data.xb-changes td, table.data.xb-changes th { white-space: normal; padding: 10px 8px; } .xb-changes th[scope='row'] { white-space: normal; } }

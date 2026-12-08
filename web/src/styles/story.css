@@ -1,0 +1,46 @@
+/* Story chapters added by the stories pass. Prefix: story-. */
+
+/* Chapter counter: sticky, zero height so it takes no room. */
+.story-count { position: sticky; top: var(--bar); height: 0; z-index: 5; display: flex; justify-content: flex-end; padding-right: var(--margin); pointer-events: none; }
+.story-count p { margin-top: 8px; padding: 2px 10px; background: var(--bg); color: var(--ink, #0a0a0a); font-size: var(--step-small); height: fit-content; }
+
+/* Quiet figure lines: label left, figure right. */
+.story-rows { list-style: none; padding: 0; display: grid; width: 100%; max-width: 640px; }
+.story-rows li > a, .story-rows li > span { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 24px; padding: 10px 0; text-decoration: none; min-height: 44px; }
+.story-rows li > a:hover { text-decoration: underline; }
+.story-rows li > a > :last-child, .story-rows .num { font-size: var(--step-lead); text-align: right; font-variant-numeric: tabular-nums; }
+.story-rows--repos li > a > :last-child { font-size: var(--step-body); color: var(--muted); }
+.story-rows--repos li > a > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.story-swatch { display: inline-block; width: 10px; height: 10px; margin-right: 8px; }
+
+/* Busiest month bars. */
+.story-mbars { width: 100%; max-width: 640px; display: grid; gap: 8px; }
+.story-mbars-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; height: 220px; }
+.story-mbar { display: grid; grid-template-rows: auto 1fr auto; gap: 6px; text-align: center; font-size: var(--step-small); text-decoration: none; min-width: 0; }
+.story-mbar-fill { align-self: end; height: calc(var(--v) * 100%); min-height: 2px; background: var(--l2); }
+.story-mbar-fill.top, a.story-mbar:hover .story-mbar-fill, a.story-mbar:focus-visible .story-mbar-fill { background: var(--l4); }
+span.story-mbar .story-mbar-fill { background: transparent; border-bottom: 1px dashed currentColor; }
+.story-mbar-value { overflow: hidden; font-size: 0.7rem; }
+
+/* Share of records bar. */
+.story-share { width: 100%; max-width: 640px; display: grid; gap: 8px; }
+.story-share-bar { display: flex; height: 32px; gap: 2px; }
+.story-share-bar i { flex: calc(var(--s) * 1000) 1 0; min-width: 2px; }
+
+/* New this year, then and now. */
+.story-names { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--step-lead); font-weight: 500; }
+.story-names a { overflow-wrap: anywhere; }
+.story-pair { display: flex; align-items: baseline; gap: 24px; font: 700 clamp(2rem, 8vw, 6rem) / 0.9 var(--display); letter-spacing: -0.04em; }
+.story-pair-old { font-size: 0.5em; color: var(--muted); }
+
+/* All-time work by year. */
+.story-years { list-style: none; padding: 0; display: grid; width: 100%; max-width: 640px; gap: 16px; }
+.story-years li { display: grid; grid-template-columns: 5ch minmax(0, 1fr); gap: 4px 16px; align-items: baseline; padding-top: 12px; }
+.story-years-total { font-size: var(--step-lead); }
+.story-years dl { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(11ch, 1fr)); gap: 4px 16px; font-size: var(--step-small); }
+.story-years dt { color: var(--muted); }
+.story-years dd { font-weight: 500; }
+
+@media (max-width: 1023px) {
+  .story-count { padding-right: 12px; }
+}

@@ -1,0 +1,19 @@
+# Keep local investigation results and future private inputs out of version control.
+/reports/*
+!/reports/analytics-definition.md
+/data/
+/exports/
+/raw/
+/local/
+/.cache/
+/.env*
+*.sqlite*
+*.db
+*.db-*
+*.pem
+*.key
+/node_modules/
+/dist/
+# Fontshare FFL forbids redistribution through repositories. Download the official files locally.
+/web/public/fonts/
+/.taste-skill/

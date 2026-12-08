@@ -1,0 +1,56 @@
+﻿/* Explorer A: repositories, timeline, all-years calendar. Prefix xp. */
+.xp-body { grid-template-columns: minmax(0, 1fr) !important; }
+.xp-main { gap: 24px; }
+.xp-title { font-size: var(--step-head); max-width: none; }
+.xp-filter { display: grid; gap: 4px; font-size: var(--step-small); color: var(--muted); }
+.xp-filter input { font: inherit; color: var(--ink); background: var(--surface); border: 0; padding: 10px 14px; min-height: 44px; width: min(100%, 28ch); }
+.xp-filter input:focus-visible, .xp-sort:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.xp-sort { font: inherit; font-weight: 500; color: inherit; background: none; border: 0; padding: 10px 0; min-height: 44px; cursor: pointer; text-align: inherit; }
+th[aria-sort] .xp-sort { color: var(--ink); text-decoration: underline; }
+th[aria-sort="ascending"] .xp-sort::after { content: " \2191"; }
+th[aria-sort="descending"] .xp-sort::after { content: " \2193"; }
+table.data a { font-weight: 500; }
+.xp-section { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.xp-section h2 { font-size: var(--step-lead); max-width: none; }
+.xp-years, .xp-flat { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.xp-years li { display: grid; grid-template-columns: 8rem minmax(0, 1fr) 4rem; align-items: center; gap: 12px; min-height: 40px; }
+.xp-years a { font: 700 var(--step-lead) / 1 var(--display); text-decoration: none; padding: 6px 8px; background: var(--field); color: var(--field-ink); }
+.xp-bar { height: 20px; background: var(--surface); }
+.xp-bar i { display: block; height: 100%; background: var(--field); width: calc(var(--v) * 100%); }
+.xp-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 16px; margin: 0; }
+.xp-figures div { display: grid; gap: 2px; }
+.xp-figures dt { font-size: var(--step-small); color: var(--muted); }
+.xp-figures dd { margin: 0; font: 700 var(--step-body) / 1.2 var(--display); }
+.xp-when { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 16px; margin: 0; }
+.xp-when dt { font-size: var(--step-small); color: var(--muted); }
+.xp-when dd { margin: 0; }
+.xp-tl { display: grid; gap: 2px; list-style: none; padding: 0; margin: 0; }
+.xp-tl > li { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 8px 24px; padding: 16px 0; box-shadow: inset 0 -1px 0 var(--surface); }
+.xp-tl-year { font: 700 var(--step-lead) / 1 var(--display); text-decoration: none; padding: 8px 10px; background: var(--field); color: var(--field-ink); align-self: start; text-align: center; }
+.xp-tl dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 8px 24px; margin: 0; }
+.xp-tl dt { font-size: var(--step-small); color: var(--muted); }
+.xp-tl dd { margin: 0; }
+.xp-began { grid-column: 1 / -1; }
+.xp-began ul { margin: 4px 0 0; padding-left: 1.2em; }
+.xp-spans { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.xp-spans li { display: grid; gap: 4px; }
+.xp-axis { position: relative; height: 16px; font-size: var(--step-small); color: var(--muted); }
+.xp-axis span { position: absolute; transform: translateX(-50%); }
+.xp-track { position: relative; height: 18px; background: var(--surface); }
+.xp-track i { position: absolute; top: 0; bottom: 0; background: var(--ink); left: calc(var(--a) * 100%); width: max(3px, calc((var(--b) - var(--a)) * 100%)); }
+.xp-spans a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.xp-dates { font-size: var(--step-small); color: var(--muted); }
+.xp-wall { padding: 0; }
+.xp-wall-wrap { overflow-x: auto; max-width: 100%; }
+@media (max-width: 767px) {
+  .xp-tl > li { grid-template-columns: minmax(0, 1fr); }
+  .xp-tl-year { justify-self: start; }
+  .xp-years li { grid-template-columns: 6.5rem minmax(0, 1fr); }
+  .xp-years li .note { grid-column: 2; }
+  .xp-axis, .xp-track { display: none; }
+}
+.xp-month { display: grid; gap: 4px; align-content: start; text-decoration: none; color: inherit; margin: -12px; padding: 12px; min-height: 104px; }
+.xp-month:hover { background: var(--bg); }
+.xp-month:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+
+
