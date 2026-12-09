@@ -9,7 +9,7 @@ import { api } from '../lib/api.ts';
 import type { ActivityKind, CalendarCell, CodeComposition, PeriodAnalytics, RepositoryAnalytics } from '../lib/api.ts';
 import { yearStyle } from '../lib/calendar.ts';
 import { lagosTime, n, plural, recordFigure, sealed, shortDate, zoneName } from '../lib/format.ts';
-import { useMedia } from '../lib/motion.ts';
+import { useMedia, useSeen } from '../lib/motion.ts';
 import { useChapters } from '../lib/paging.ts';
 import type { ShareCard } from '../lib/share-image.ts';
 import { languageColour, mainFrameworks, programmingShares, programmingTotal } from '../lib/stack.ts';
@@ -21,11 +21,12 @@ import '../styles/story.css';
 function GrowthBars({ years, periods }: { years: number[]; periods: PeriodAnalytics[] }) {
   const values = periods.map(p => p.calendar.contributions);
   const max = Math.max(1, ...values.map(v => v ?? 0));
+  const [ref, seen] = useSeen<HTMLDivElement>(0.5);
   return (
     <figure className="growth">
-      <div className="growth-bars">
+      <div ref={ref} className={`growth-bars grows${seen ? ' seen' : ''}`}>
         {years.map((year, i) => (
-          <div key={year} className="gbar" style={{ ...yearStyle(year), '--v': (values[i] ?? 0) / max } as CSSProperties}>
+          <div key={year} className="gbar" style={{ ...yearStyle(year), '--v': (values[i] ?? 0) / max, '--i': i } as CSSProperties}>
             <span className="gbar-value num">{values[i] === null ? 'Not verified' : n(values[i]!)}
               {periods[i].calendar.status === 'partial' && <span className="gbar-note"> So far</span>}</span>
             <span className="gbar-fill" />

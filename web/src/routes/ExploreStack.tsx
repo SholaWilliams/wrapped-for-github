@@ -90,6 +90,12 @@ function Stack({ c, period }: { c: CodeComposition; period: string }) {
   const support = supportingFrameworks(c);
   const { commits, lines, coauthored, excluded } = c;
   const fw = c.frameworkCoverage;
+  // A fresh archive has commits but no line data until the composition pass runs.
+  if (commits.inScope > 0 && commits.measured + commits.partial === 0) return (
+    <div className="explore-main stack-main">
+      <p className="lead">No line data yet. Run <code style={{ whiteSpace: 'nowrap' }}>npm run sync -- --composition</code> to measure your commits. Reload this page when the sync finishes.</p>
+    </div>
+  );
   return (
     <div className="explore-main stack-main">
       <p className="coverage">

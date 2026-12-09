@@ -47,7 +47,7 @@ npm run sync -- --coauthors
 npm run sync -- --composition
 ```
 
-A full history can take ten minutes or more. If a sync is interrupted, run the same command again to resume it.
+A full history can take ten minutes or more. If a sync is interrupted, run the same command again to resume it. The `--coauthors` pass adds co-author credits. The `--composition` pass measures the lines in your commits for the languages-and-frameworks view; run it after the main sync before you open that view.
 
 ## Use it
 

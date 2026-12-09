@@ -41,6 +41,16 @@ span.story-mbar .story-mbar-fill { background: transparent; border-bottom: 1px d
 .story-years dt { color: var(--muted); }
 .story-years dd { font-weight: 500; }
 
+/* Bars grow to full size once their chart is half on screen (.seen, set by useSeen), left to right.
+   Timed, not scroll-linked: a reader who stops scrolling part-way still sees finished bars. */
+@media (prefers-reduced-motion: no-preference) {
+  .grows .gbar-fill, .grows .story-mbar-fill { transform: scaleY(0); transform-origin: bottom; }
+  .grows.story-share-bar { transform: scaleX(0); transform-origin: left; }
+  .grows.seen .gbar-fill, .grows.seen .story-mbar-fill, .grows.seen.story-share-bar {
+    transform: none; transition: transform 700ms var(--ease-out) calc(var(--i, 0) * 50ms);
+  }
+}
+
 @media (max-width: 1023px) {
   .story-count { padding-right: 12px; }
 }
