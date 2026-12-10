@@ -18,6 +18,7 @@ const ExploreCompare = lazy(pages.ExploreCompare);
 const ExploreTimeline = lazy(pages.ExploreTimeline);
 const DayPage = lazy(pages.DayPage);
 const Search = lazy(() => import('../components/Search.tsx'));
+const Music = lazy(() => import('../components/Music.tsx'));
 
 function Redirect({ to }: { to: () => Promise<string> }) {
   const target = use(to());
@@ -105,6 +106,7 @@ export function App() {
           <Link href="/story/all-time" aria-current={section === 'story' ? 'page' : undefined}>Story</Link>
           <Link href="/explore" aria-current={section === 'explore' ? 'page' : undefined}>Explore</Link>
           <Suspense fallback={null}><RouteBoundary path="search"><Search /></RouteBoundary></Suspense>
+          <Suspense fallback={null}><RouteBoundary path="music"><Music /></RouteBoundary></Suspense>
         </nav>
       </header>
       <Suspense fallback={null}><RouteBoundary path="banner"><RunStateBanner /></RouteBoundary></Suspense>

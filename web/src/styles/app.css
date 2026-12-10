@@ -14,6 +14,30 @@ h2 { font-size: var(--step-head); max-width: 18ch; }
 .topbar nav { display: flex; gap: 24px; }
 .topbar nav a { text-decoration: none; padding: 14px 0; font-weight: 500; }
 .topbar nav a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
+
+/* Music (R9): an icon button in the bar opens a native popover under the bar's right edge. */
+.music-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; }
+.music-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.music-eq i { width: 3px; height: 100%; background: var(--accent); transform-origin: bottom; }
+.music-panel { inset: var(--bar) var(--margin) auto auto; margin: 0; border: 0; padding: 20px; width: min(380px, calc(100% - 2 * var(--margin))); background: var(--bg); color: var(--ink); box-shadow: var(--shadow); gap: 20px; }
+.music-panel:popover-open { display: grid; justify-items: start; }
+.music-panel .music-genres legend { float: none; padding: 0 0 8px; }
+.music-volume { display: grid; width: 100%; }
+.music-volume input { width: 100%; min-height: 44px; accent-color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .music-eq i { animation: music-eq 900ms var(--ease-in-out) infinite alternate; }
+  .music-eq i:nth-child(2) { animation-delay: -300ms; }
+  .music-eq i:nth-child(3) { animation-delay: -600ms; }
+}
+@keyframes music-eq { from { transform: scaleY(0.3); } }
+/* At 360 px the bar holds the wordmark, two links and two icon buttons only with a smaller mark and tighter gaps. */
+@media (max-width: 420px) {
+  .wordmark { font-size: 0.8125rem; }
+  .topbar nav { gap: 14px; }
+  .topbar nav .xb-search-button, .topbar nav .music-button { min-width: 40px; }
+  .topbar nav .xb-search-button { margin-left: -8px; }
+  .topbar nav .music-button { margin-left: -14px; }
+}
 .banner { background: var(--ink); color: var(--bg); padding: 10px var(--margin); font-size: var(--step-small); }
 .skeleton { min-height: calc(100dvh - var(--bar)); background: var(--surface); }
 .page-message { padding: 96px var(--margin); display: grid; gap: 24px; justify-items: start; max-width: 60ch; }
