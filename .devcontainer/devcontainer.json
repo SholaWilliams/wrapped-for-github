@@ -1,0 +1,13 @@
+{
+  "name": "Wrapped for GitHub",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "postCreateCommand": "npm ci && npm run build:web",
+  "postAttachCommand": "bash scripts/codespace.sh",
+  "waitFor": "postCreateCommand",
+  "portsAttributes": {
+    "4319": { "label": "Wrapped for GitHub", "onAutoForward": "openBrowserOnce" }
+  }
+}

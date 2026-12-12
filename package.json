@@ -13,6 +13,7 @@
     "test": "node --env-file=test/test.env --test test/*.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "serve": "node src/server.ts",
+    "codespace": "bash scripts/codespace.sh",
     "dev:web": "vite --config web/vite.config.ts",
     "build:web": "vite build --config web/vite.config.ts"
   },

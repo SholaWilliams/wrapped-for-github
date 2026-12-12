@@ -11,6 +11,26 @@ A local, private "year in review" for your GitHub history. It has stories for ea
 
 Screenshots from the author's own archive. Private repository names are replaced.
 
+## Run it in your browser (no install)
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/SholaWilliams/wrapped-for-github?quickstart=1)
+
+1. Click the button, then **Create codespace**. Setup takes a minute or two.
+2. A GitHub page opens. Paste the code shown in the terminal and press **Authorize**. To include an organisation's private repositories, press **Grant** next to it. Some organisations need an owner's approval. To include an organisation's private repositories, press **Grant** next to it. Some organisations need an owner's approval.
+3. Wait for the sync. Your Wrapped opens in a new tab.
+
+If nothing starts, open the terminal and run `npm run codespace`.
+
+Days are counted in UTC. To use your own time zone, add a Codespaces secret named `WRAPPED_TIME_ZONE` (for example `Africa/Lagos`) at <https://github.com/settings/codespaces>, give it access to this repository, and do this before you create the codespace. The zone is fixed after the first sync.
+
+- The codespace is a computer on GitHub's cloud, in your own GitHub account. Your history is stored there, not on your device, and it never reaches this project. To keep everything on your own computer, use the local setup below.
+- Signing in gives the codespace the same access as the GitHub CLI on your computer, which includes write access to your repositories. Nothing in this project writes to GitHub.
+- The Wrapped tab is private to you. Do not make port 4319 public: anyone with the link could see your private repository names.
+- Codespaces use your account's free monthly hours. When you are done, delete the codespace at <https://github.com/codespaces>. That removes your data and the sign-in. By default, GitHub deletes a stopped codespace after 30 days.
+- The codespace uses fallback fonts. The font licence does not allow them in the repository.
+
+To run it on your own computer instead, follow the steps below.
+
 ## Requirements
 
 - Node.js 24 or later.

@@ -43,7 +43,23 @@ function calendarCells(engine: Engine, year: number) {
   });
 }
 
-export function createApp(engine: Engine | null, { port = 4319, dist = resolve('dist'), log = true } = {}) {
+/** Host headers the server answers (DNS-rebinding guard). Inside a GitHub Codespace it also answers the codespace's own
+ *  forwarded address (exact match; the port stays private to the codespace owner) and loopback on any port, because
+ *  VS Code desktop and `gh codespace ports forward` may map the port to another local one. Rebinding needs a host name
+ *  the attacker controls, so loopback names stay safe. */
+export function allowedHost(port: number, env: Record<string, string | undefined> = process.env) {
+  const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+  const name = env.CODESPACE_NAME ?? '';
+  const domain = env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN ?? '';
+  const codespace = env.CODESPACES === 'true';
+  if (codespace && /^[a-z0-9-]{1,100}$/.test(name) && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) {
+    hosts.add(`${name}-${port}.${domain}`);
+  }
+  return (host: string) => hosts.has(host) || (codespace && /^(127\.0\.0\.1|localhost):\d{1,5}$/.test(host));
+}
+
+export function createApp(engine: Engine | null,
+  { port = 4319, dist = resolve('dist'), log = true, env = process.env as Record<string, string | undefined> } = {}) {
   const calendars = new Map<number, unknown>();
   let allTime: ReturnType<Engine['allTime']> | undefined;
   /** Rises each time the engine is replaced. Clients that see it change reload, so one page never mixes two snapshots. */
@@ -74,7 +90,7 @@ export function createApp(engine: Engine | null, { port = 4319, dist = resolve('
     ['/api/composition/repositories/:id', /^\/api\/composition\/repositories\/([1-9]\d{0,15})$/, (e, m) => e.repositoryComposition(Number(m[1])) ?? (() => { throw notFound(); })()],
     ['/api/compare/:a/:b', /^\/api\/compare\/(\d{4})\/(\d{4})$/, (e, m) => e.compareYears(Number(m[1]), Number(m[2]))]
   ];
-  const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+  const allowed = allowedHost(port, env);
 
   function send(res: ServerResponse, status: number, body: unknown, head: boolean) {
     const text = JSON.stringify(body);
@@ -105,7 +121,7 @@ export function createApp(engine: Engine | null, { port = 4319, dist = resolve('
     let status = 200;
     const head = req.method === 'HEAD';
     try {
-      if (!hosts.has(req.headers.host ?? '')) throw new HttpError(421, 'MISDIRECTED_REQUEST');
+      if (!allowed(req.headers.host ?? '')) throw new HttpError(421, 'MISDIRECTED_REQUEST');
       if (req.method !== 'GET' && !head) throw new HttpError(405, 'METHOD_NOT_ALLOWED');
       let path: string;
       try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://local').pathname); } catch { throw new HttpError(400, 'INVALID_REQUEST'); }

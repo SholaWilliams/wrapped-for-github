@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import type { AddressInfo } from 'node:net';
-import { createApp } from '../src/server.ts';
+import { allowedHost, createApp } from '../src/server.ts';
 import type { Engine } from '../src/server.ts';
 
 const calls: string[] = [];
@@ -142,4 +142,47 @@ test('replace() swaps the engine, drops caches and raises the history version', 
   assert.equal(after.headers.get('x-history-version'), '2');
   assert.equal((await after.json())[59].contributionCalendarCount, 9, 'calendar cache was dropped');
   assert.deepEqual(await (await get('/api/years')).json(), [2024, 2025]);
+});
+
+test('inside a codespace the server also answers its forwarded address, by exact Host match only', async t => {
+  const codespace = { CODESPACES: 'true', CODESPACE_NAME: 'octo-space-x1', GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: 'app.github.dev' };
+  const probe = createApp(fake, { port: 0, log: false });
+  await new Promise<void>(done => probe.listen(0, '127.0.0.1', done));
+  const { port } = probe.address() as AddressInfo;
+  await new Promise(done => probe.close(done));
+  const app = createApp(fake, { port, log: false, env: codespace });
+  await new Promise<void>(done => app.listen(port, '127.0.0.1', done));
+  t.after(() => app.close());
+  const status = (headers: Record<string, string>) => new Promise<number>((done, fail) =>
+    request({ host: '127.0.0.1', port, path: '/api/years', headers }, res => { res.resume(); done(res.statusCode!); }).on('error', fail).end());
+  const forwarded = `octo-space-x1-${port}.app.github.dev`;
+
+  assert.equal(await status({ host: forwarded }), 200);
+  assert.equal(await status({ host: `127.0.0.1:${port}` }), 200);
+  assert.equal(await status({ host: `evil-${port}.app.github.dev` }), 421);
+  assert.equal(await status({ host: `${forwarded}.evil.example` }), 421);
+  assert.equal(await status({ host: `${forwarded}:443` }), 421);
+  assert.equal(await status({ host: `127.0.0.1:${port}`, 'x-forwarded-host': forwarded }), 200);
+  assert.equal(await status({ host: 'evil.example', 'x-forwarded-host': forwarded }), 421);
+
+  assert.equal(await status({ host: 'localhost:4320' }), 200, 'VS Code desktop may remap the port');
+  assert.equal(await status({ host: 'localhost.evil.example:4320' }), 421);
+
+  const { CODESPACES, ...outside } = codespace;
+  assert.equal(CODESPACES, 'true');
+  const local = allowedHost(4319, outside);
+  assert.equal(local(`octo-space-x1-4319.app.github.dev`), false);
+  assert.equal(local('localhost:4320'), false, 'outside a codespace only the server port is allowed');
+  assert.equal(local('127.0.0.1:4319') && local('localhost:4319'), true);
+  const named = 'octo-space-x1-4319.app.github.dev';
+  for (const name of ['Bad.Name', 'a b', '', 'x'.repeat(101)]) {
+    assert.equal(allowedHost(4319, { ...codespace, CODESPACE_NAME: name })(`${name}-4319.app.github.dev`), false, name);
+  }
+  for (const domain of ['localhost', '', 'app.github.dev/x', '.app.github.dev']) {
+    assert.equal(allowedHost(4319, { ...codespace, GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: domain })(`octo-space-x1-4319.${domain}`), false, domain);
+  }
+  const inside = allowedHost(4319, codespace);
+  assert.equal(inside(named), true);
+  for (const host of ['127.0.0.1:1', 'localhost:65535']) assert.equal(inside(host), true, host);
+  for (const host of ['localhost', '127.0.0.1:123456', '127.0.0.2:4319', 'LOCALHOST:4319', 'evil.example:4319']) assert.equal(inside(host), false, host);
 });
