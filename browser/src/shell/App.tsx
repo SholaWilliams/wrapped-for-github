@@ -2,10 +2,19 @@
 // and is never rebuilt on a move, so a player placed in it keeps playing from page to page.
 import { useEffect, useRef } from 'react';
 import { Header } from '../ui/Header.tsx';
-import { Home, NotFound, Placeholder } from './pages.tsx';
+import { Home, Method, Privacy, SamplePage } from '../public/pages.tsx';
+import { NotFound, Placeholder } from './pages.tsx';
 import { PrivateShell } from './PrivateShell.tsx';
 import { routeFor } from './routes.ts';
 import { navigationKind, usePathname } from './router.tsx';
+
+function PublicPage({ path }: { path: string }) {
+  if (path === '/') return <Home />;
+  if (path === '/demo') return <SamplePage />;
+  if (path === '/how-it-works') return <Method />;
+  if (path === '/privacy') return <Privacy />;
+  return <Placeholder path={path} />;
+}
 
 export function App() {
   const path = usePathname();
@@ -28,7 +37,7 @@ export function App() {
       <main id="content" tabIndex={-1}>
         {route.kind === 'app' ? <PrivateShell />
           : route.kind === 'missing' ? <NotFound />
-          : route.path === '/' ? <Home /> : <Placeholder path={route.path} />}
+          : <PublicPage path={route.path} />}
       </main>
       <div id="audio-root" aria-hidden="true" data-mounted={mounted.current} />
     </>

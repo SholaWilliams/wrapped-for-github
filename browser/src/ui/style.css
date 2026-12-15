@@ -58,6 +58,7 @@ svg { display: block; flex-shrink: 0; }
 .icon-button { min-width: 44px; min-height: 44px; border-radius: 50%; }
 .menu-button { display: none; }
 /* A very narrow layout, such as a phone at 200% zoom: the mark stands for the wordmark and the menu holds every link. */
+@media (max-width: 380px) { .wordmark { font-size: 16px; gap: 4px; } .header-end { gap: 4px; } .header-end .pill { padding: 0 10px; gap: 5px; font-size: 15px; } .header-end .pill svg { width: 15px; height: 15px; } }
 @media (max-width: 300px) { .wordmark span, .header-end .pill { display: none; } dialog.menu nav { font-size: 18px; } }
 @media (max-width: 760px) {
   .site-nav { display: none; }

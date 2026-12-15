@@ -48,3 +48,14 @@ LOOPFOLIO_CHROME=<chrome.exe> LOOPFOLIO_PLAYWRIGHT=<folder with node_modules/pla
 ```
 
 `chrome.mjs` is the V01 and V02 check in real Chrome: three sizes with real fonts, fallback fonts and reduced motion; real 200% page zoom; keyboard, touch, Back, Escape, reload, forged handles, titles and URLs, and the audio root. Set `LOOPFOLIO_CAPTURE_DIR` to save screenshots and `LOOPFOLIO_ONLY=layout|flows|zoom` to run one part.
+
+## Public entrance (B02)
+
+`src/public` holds the home page, `/how-it-works`, `/privacy` and the self-contained `/demo` sample. They use the fictional 2025 year copied from `demo/year.ts` (the landing data test keeps the copy equal and asserts the published counts). The sleeve, spiral and calendar strip come from the same demo drawings and data. Connection actions stay hidden until a real connection is tested. The shell's single document and `#audio-root` keep a chosen track across public moves; the landing Chrome check proves this with a test-double node because no track chooser exists yet.
+
+```sh
+node --test browser/tests/landing/data.test.ts
+LOOPFOLIO_CHROME=<chrome.exe> LOOPFOLIO_PLAYWRIGHT=<folder with node_modules/playwright> node browser/tests/landing/chrome.mjs
+```
+
+`chrome.mjs` checks one activation to a verified fictional fact, keyboard and reduced motion, the calendar dialog, every public link on direct load, no external request, storage or fake sign-in, and real 200% zoom. Set `LOOPFOLIO_CAPTURE_DIR` to save screenshots and `LOOPFOLIO_ONLY=layout|flows|zoom` to run one part.

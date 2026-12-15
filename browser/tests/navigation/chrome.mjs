@@ -141,7 +141,7 @@ async function layoutMatrix(browser) {
     try {
       const states = [
         ['home', async () => { await page.goto(origin + '/'); await page.getByRole('heading', { level: 1 }).waitFor(); }],
-        ['privacy', async () => { await page.goto(origin + '/privacy'); await page.getByRole('heading', { name: 'Privacy' }).waitFor(); }],
+        ['privacy', async () => { await page.goto(origin + '/privacy'); await page.getByRole('heading', { name: 'Where your data goes.' }).waitFor(); }],
         ['not-found', async () => { await page.goto(origin + '/nowhere'); await page.getByRole('heading', { name: 'Page not found' }).waitFor(); }],
         ['app-entry', async () => { await openApp(page); }],
         ['chapters', async () => { await openApp(page); await page.getByRole('button', { name: /Open synthetic chapters/ }).click(); await page.getByRole('heading', { name: 'Chapters' }).waitFor(); }],
@@ -256,7 +256,7 @@ async function flows(browser) {
         await check('Back closes only the menu', { dialog: null, path: '/', h1: 'Your year in code. Press play.' });
         await page.getByRole('button', { name: 'Menu' }).tap();
         await page.locator('dialog.menu a', { hasText: 'Privacy' }).tap();
-        await check('a menu link navigates and closes the menu', { path: '/privacy', dialog: null, h1: 'Privacy' });
+        await check('a menu link navigates and closes the menu', { path: '/privacy', dialog: null, h1: 'Where your data goes.' });
         await page.goBack();
         await check('Back after a menu link goes to the page before, not to an open menu', { path: '/', dialog: null });
       }
@@ -269,7 +269,7 @@ async function flows(browser) {
       }
       await page.goto(origin + '/');
       await page.evaluate(() => { window.__audioRoot = document.getElementById('audio-root'); window.__mounted = window.__audioRoot.dataset.mounted; });
-      for (const link of [['Try the sample', '/demo'], ['Open app', '/app']]) {
+      for (const link of [['Try a sample', '/demo'], ['Open app', '/app']]) {
         await page.getByRole('link', { name: new RegExp('^' + link[0]) }).first().click();
         await page.waitForFunction(path => location.pathname === path, link[1]);
       }
@@ -471,7 +471,7 @@ async function edges(browser) {
     await small.getByRole('button', { name: 'Menu' }).tap();
     await small.locator('dialog.menu[open]').waitFor();
     await small.reload();
-    await small.getByRole('heading', { name: 'Privacy' }).waitFor();
+    await small.getByRole('heading', { name: 'Where your data goes.' }).waitFor();
     note('V02 edges a reload starts with the menu closed', await small.evaluate(() => !document.querySelector('dialog[open]')));
   } finally { await phone.close(); }
 }
