@@ -29,7 +29,9 @@ function lookup(data: FixtureData, { operation, input }: Request): unknown {
   }
 }
 
-export function createFixtureSource(data: FixtureData): Source {
+export function createFixtureSource(source: FixtureData): Source {
+  // Keep a private copy: changing the original afterwards cannot relabel or change what this source serves.
+  const data = structuredClone(source);
   return async (request, signal) => {
     signal.throwIfAborted();
     const found = lookup(data, request);

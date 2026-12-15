@@ -100,31 +100,56 @@ const text = (value: unknown) => typeof value === 'string';
 const count = (value: unknown) => typeof value === 'number' && Number.isFinite(value);
 const countOrNull = (value: unknown) => value === null || count(value);
 
+const states = ['complete', 'partial', 'unobserved'];
+const statuses = ['verified', 'partial', 'unavailable'];
+const pad = (value: number) => String(value).padStart(2, '0');
+const lastDay = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
 /** The fields every period result (year, month, day) must carry. A shallow check: enough to stop a result of the wrong kind. */
-function validPeriod(result: unknown): result is Record<string, unknown> {
+function validPeriod(result: unknown, start: string, end: string): result is Record<string, unknown> {
   if (!isObject(result)) return false;
-  const { period, calendar, activity, coverage } = result;
-  return isObject(period) && text(period.start) && text(period.end) && isObject(period.calendar) && text(period.calendar.state) &&
-    isObject(period.records) && text(period.records.state) &&
-    isObject(calendar) && text(calendar.status) && count(calendar.expectedDays) && count(calendar.verifiedDays) && countOrNull(calendar.contributions) &&
+  const { period, calendar, activity, coverage, languages } = result;
+  return isObject(period) && period.start === start && period.end === end &&
+    isObject(period.calendar) && states.includes(period.calendar.state as string) &&
+    isObject(period.records) && states.includes(period.records.state as string) &&
+    isObject(calendar) && statuses.includes(calendar.status as string) && whole(calendar.expectedDays, 0, 400) && whole(calendar.verifiedDays, 0, 400) &&
+    countOrNull(calendar.contributions) &&
     isObject(activity) && count(activity.totalRecords) &&
-    isObject(coverage) && count(coverage.runId) && isObject(coverage.activity) && Array.isArray(result.repositories);
+    isObject(coverage) && count(coverage.runId) && isObject(coverage.activity) && isObject(languages) && Array.isArray(result.repositories);
 }
 
-const validCell = (cell: unknown) => isObject(cell) && countOrNull(cell.contributionCalendarCount) &&
-  isObject(cell.period) && text(cell.period.start) && isObject(cell.period.calendar) && text(cell.period.calendar.state) &&
-  isObject(cell.period.records) && text(cell.period.records.state) &&
-  isObject(cell.calendar) && text(cell.calendar.status) && isObject(cell.activity) && count(cell.activity.totalRecords);
+const validCell = (cell: unknown, date: string) => isObject(cell) && countOrNull(cell.contributionCalendarCount) &&
+  isObject(cell.period) && cell.period.start === date && isObject(cell.period.calendar) && states.includes(cell.period.calendar.state as string) &&
+  isObject(cell.period.records) && states.includes(cell.period.records.state as string) &&
+  isObject(cell.calendar) && statuses.includes(cell.calendar.status as string) && isObject(cell.activity) && count(cell.activity.totalRecords);
 
-/** A shallow shape check of a result. It stops a reply of the wrong kind from entering the cache. */
-export function validResult(operation: string, result: unknown): boolean {
+/**
+ * A shallow shape check of a result, tied to the request that asked for it.
+ * A month request must get that month, a day request that day, a calendar request every date of that year in order.
+ */
+export function validResult(operation: string, input: Record<string, unknown>, result: unknown): boolean {
   switch (operation) {
     case 'snapshot': return isObject(result) && whole(result.runId, 0, Number.MAX_SAFE_INTEGER) && text(result.runState) &&
       text(result.cutoffUtc) && typeof result.discoveryVerified === 'boolean' && text(result.timeZone);
     case 'years': return everyIndex(result, year => whole(year, 1000, 9999));
-    case 'year': case 'month': return validPeriod(result) && !('contributionCalendarCount' in result);
-    case 'day': return validPeriod(result) && countOrNull(result.contributionCalendarCount) && Array.isArray(result.commits);
-    case 'calendar': return everyIndex(result, validCell);
+    case 'year': return validPeriod(result, `${input.year}-01-01`, `${input.year}-12-31`) && !('contributionCalendarCount' in result);
+    case 'month': {
+      const year = input.year as number, month = input.month as number;
+      return validPeriod(result, `${year}-${pad(month)}-01`, `${year}-${pad(month)}-${pad(lastDay(year, month))}`) &&
+        !('contributionCalendarCount' in result);
+    }
+    case 'day': return validPeriod(result, input.date as string, input.date as string) && countOrNull(result.contributionCalendarCount) &&
+      Array.isArray(result.commits);
+    case 'calendar': {
+      const year = input.year as number;
+      const first = Date.UTC(year, 0, 1);
+      const days = (Date.UTC(year + 1, 0, 1) - first) / 86_400_000;
+      if (!Array.isArray(result) || result.length !== days) return false;
+      for (let index = 0; index < days; index++) {
+        if (!(index in result) || !validCell(result[index], new Date(first + index * 86_400_000).toISOString().slice(0, 10))) return false;
+      }
+      return true;
+    }
     default: return false;
   }
 }

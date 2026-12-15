@@ -27,8 +27,8 @@ const problemOf = async (promise: Promise<unknown>) => {
   return 'resolved';
 };
 function counting(source: Source) {
-  const seen = { calls: 0, signals: [] as AbortSignal[] };
-  const wrapped: Source = (request, signal) => { seen.calls++; seen.signals.push(signal); return source(request, signal); };
+  const seen = { calls: 0, signals: [] as AbortSignal[], accounts: [] as string[] };
+  const wrapped: Source = (request, signal) => { seen.calls++; seen.signals.push(signal); seen.accounts.push(request.context.accountKey); return source(request, signal); };
   return { source: wrapped, seen };
 }
 const monthTotals = async (reader: ReturnType<typeof createReader>, year: number) =>
@@ -162,11 +162,13 @@ test('a caller cannot change what the next caller reads from the cache', async (
 });
 
 test('a malformed reply is rejected as invalid, never as a raw exception', async () => {
-  const bad: unknown[] = [null, 'text', {}, { v: 1, id: 7, context: context(2025), result: [] }, { v: 1, id: 'read-1' }, { v: 2, id: 'read-1', context: context(2025), result: [] },
-    { v: 1, id: 'read-1', context: context(2025) }, { v: 1, id: 'read-1', context: context(2025), problem: { code: 'secret-stack' } }];
-  for (const reply of bad) {
-    const reader = createReader(() => Promise.resolve(reply as Reply), context(2025));
-    assert.equal(await problemOf(reader.read('years', {})), 'invalid', JSON.stringify(reply));
+  const ctx = context(2025);
+  const bad: ((id: string) => unknown)[] = [() => null, () => 'text', () => ({}), id => ({ v: 1, id }), () => ({ v: 1, id: 7, context: ctx, result: [] }),
+    id => ({ v: 2, id, context: ctx, result: [] }), id => ({ v: 1, id, context: ctx }),
+    id => ({ v: 1, id, context: ctx, problem: { code: 'secret-stack' } })];
+  for (const make of bad) {
+    const reader = createReader(request => Promise.resolve(make(request.id) as Reply), ctx);
+    assert.equal(await problemOf(reader.read('years', {})), 'invalid', String(make('read-x') && JSON.stringify(make('read-x'))));
   }
   const throwing = createReader(() => { throw new Error('boom with C:/secret/path'); }, context(2025));
   assert.equal(await problemOf(throwing.read('years', {})), 'unavailable');
@@ -196,6 +198,108 @@ test('a verified quiet day reads as a zero-record day, not as unavailable', asyn
   const day = await reader.read('day', { date: '2025-11-13' });
   assert.equal(day.contributionCalendarCount, 0);
   assert.equal(day.activity.totalRecords, 0);
+});
+
+test('two readers on one source never issue the same request id', async () => {
+  const ids: string[] = [];
+  const inner = createFixtureSource(dataset());
+  const source: Source = (request, signal) => { ids.push(request.id); return inner(request, signal); };
+  await createReader(source, context(2025)).read('years', {});
+  await createReader(source, context(2025)).read('years', {});
+  assert.equal(new Set(ids).size, 2, ids.join());
+});
+
+test('a failure that arrives after the context changed is reported as expired, not as the old problem', async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const source: Source = async () => { await gate; throw new ReadError({ code: 'offline' }); };
+  const reader = createReader(source, context(2025));
+  const pending = reader.read('years', {});
+  await tick();
+  reader.setContext(context(2025, { generation: 'generation-2' }));
+  release();
+  assert.equal(await problemOf(pending), 'expired');
+});
+
+test('a getter run during a read cannot move the read to another account', async () => {
+  const { source, seen } = counting(createFixtureSource(dataset()));
+  const reader = createReader(source, context(2025));
+  const options = { get signal(): undefined { reader.setContext(context(2025, { accountKey: 'account-fictional-2' })); return undefined; } };
+  assert.equal(await problemOf(reader.read('years', {}, options)), 'expired');
+  assert.ok(seen.calls <= 1);
+  for (const accountKey of seen.accounts) assert.equal(accountKey, 'account-fictional-1', 'the request kept the identity the read started with');
+});
+
+test('a read that started under one context is never cached under another', async () => {
+  const generations: string[] = [];
+  const echo: Source = async request => { generations.push(request.context.generation); return { v: 1, id: request.id, context: request.context, result: YEARS }; };
+  const reader = createReader(echo, context(2025));
+  const options = { get signal(): undefined { reader.setContext(context(2025, { generation: 'generation-2' })); return undefined; } };
+  assert.equal(await problemOf(reader.read('years', {}, options)), 'expired');
+  assert.deepEqual(await reader.read('years', {}), YEARS);
+  assert.deepEqual(generations, ['generation-1', 'generation-2'], 'the second read asked its own source call, it did not reuse the first');
+});
+
+test('a result must be the one that was asked for: month, year, day and calendar are tied to their request', async () => {
+  const data = dataset();
+  const answer = async (operation: string, input: object) => (await createFixtureSource(data)({ v: 1, id: 'x', context: data.context, operation, input } as never, new AbortController().signal) as { result: unknown }).result;
+  const calendar2025 = data.calendar[2025];
+  const cases: [string, object, unknown][] = [
+    ['month', { year: 2025, month: 1 }, await answer('year', { year: 2025 })],
+    ['month', { year: 2025, month: 2 }, await answer('month', { year: 2025, month: 1 })],
+    ['year', { year: 2024 }, await answer('year', { year: 2025 })],
+    ['day', { date: '2025-01-02' }, await answer('day', { date: '2025-01-01' })],
+    ['calendar', { year: 2024 }, calendar2025],
+    ['calendar', { year: 2025 }, calendar2025.slice(0, 364)],
+    ['calendar', { year: 2025 }, [...calendar2025, calendar2025[0]]],
+    ['calendar', { year: 2025 }, [...calendar2025].reverse()],
+    ['year', { year: 2025 }, { ...data.year[2025], calendar: { ...data.year[2025].calendar, status: 'made-up' } }],
+    ['year', { year: 2025 }, { ...data.year[2025], calendar: { ...data.year[2025].calendar, expectedDays: -1 } }],
+    ['year', { year: 2025 }, (({ languages, ...rest }) => rest)(data.year[2025])]
+  ];
+  for (const [operation, input, result] of cases) {
+    const source: Source = async request => ({ v: 1, id: request.id, context: request.context, result: result as never });
+    assert.equal(await problemOf(createReader(source, context(2025)).read(operation as 'year', input as { year: number })), 'invalid', operation + JSON.stringify(input));
+  }
+});
+
+test('a fixture source keeps its own copy of the data it was made from', async () => {
+  const data = dataset();
+  const source = createFixtureSource(data);
+  data.context.accountKey = 'account-fictional-2';
+  data.years.push(1999);
+  const reader = createReader(source, context(2025));
+  assert.deepEqual(await reader.read('years', {}), YEARS);
+});
+
+test('a throwing getter in a problem or an input is invalid, not a raw exception', async () => {
+  const thrower: Source = async request => ({ v: 1, id: request.id, context: request.context,
+    problem: { get code(): string { throw new Error('C:/secret/path'); } } as never });
+  assert.equal(await problemOf(createReader(thrower, context(2025)).read('years', {})), 'invalid');
+  const hostile = new ReadError({ code: 'offline' });
+  Object.defineProperty(hostile, 'problem', { get(): never { throw new Error('C:/secret/path'); } });
+  const failing: Source = () => Promise.reject(hostile);
+  assert.equal(await problemOf(createReader(failing, context(2025)).read('years', {})), 'invalid');
+  const input = { get year(): number { throw new Error('boom'); } };
+  assert.equal(await problemOf(createReader(createFixtureSource(dataset()), context(2025)).read('year', input as never)), 'invalid');
+});
+
+test('a getter that aborts the caller during the input copy stops the read before the source is called', async () => {
+  const { source, seen } = counting(createFixtureSource(dataset()));
+  const reader = createReader(source, context(2025));
+  const controller = new AbortController();
+  const input = { get year() { controller.abort(); return 2025; } };
+  assert.equal(await problemOf(reader.read('year', input, { signal: controller.signal })), 'cancelled');
+  assert.equal(seen.calls, 0);
+});
+
+test('an already aborted signal never reaches the source, and the fixture refuses an aborted call', async () => {
+  const { source, seen } = counting(createFixtureSource(dataset()));
+  const reader = createReader(source, context(2025));
+  assert.equal(await problemOf(reader.read('years', {}, { signal: AbortSignal.abort() })), 'cancelled');
+  assert.equal(seen.calls, 0);
+  const data = dataset();
+  await assert.rejects(createFixtureSource(data)({ v: 1, id: 'x', context: data.context, operation: 'years', input: {} }, AbortSignal.abort()));
 });
 
 test('a problem reply passes only the documented fields', async () => {
@@ -586,7 +690,7 @@ test('invalid input is rejected before any request leaves the app', async () => 
   const { source, seen } = counting(createFixtureSource(dataset()));
   const reader = createReader(source, context(2025));
   for (const [operation, input] of [['year', { year: 99999 }], ['month', { year: 2025, month: 13 }], ['day', { date: '2025-02-30' }],
-    ['day', { date: '0001-01-01' }], ['day', { date: '2025-13-01' }], ['day', { date: '2025-00-10' }], ['day', { date: '2025-01-32' }], ['year', { year: 2025, extra: 1 }], ['year', { year: 2025.5 }], ['year', { year: Number.NaN }], ['year', JSON.parse('{"year":2025,"__proto__":1}')], ['calendar', { year: '2025' }], ['nonsense', {}]] as const) {
+    ['day', { date: '0001-01-01' }], ['month', { year: 2025, month: 0 }], ['month', { year: 2025, month: 1, extra: 1 }], ['day', { date: '2025-13-01' }], ['day', { date: '2025-00-10' }], ['day', { date: '2025-01-32' }], ['year', { year: 2025, extra: 1 }], ['year', { year: 2025.5 }], ['year', { year: Number.NaN }], ['year', JSON.parse('{"year":2025,"__proto__":1}')], ['calendar', { year: '2025' }], ['nonsense', {}]] as const) {
     assert.equal(await problemOf(reader.read(operation as 'year', input as { year: number })), 'invalid', JSON.stringify([operation, input]));
   }
   assert.equal(seen.calls, 0);

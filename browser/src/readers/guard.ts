@@ -20,12 +20,18 @@ export interface GuardedReader extends Reader {
 
 /** Keep only the documented problem fields. Never pass a raw exception through. */
 function cleanProblem(value: unknown): Problem {
-  if (!isObject(value) || !problemCodes.includes(value.code as never)) throw new ReadError({ code: 'invalid' });
-  const problem: Problem = { code: value.code as Problem['code'] };
-  // Values are limited too: a time the app can parse, and a short label. A long string could carry a path or a stack trace.
-  if (typeof value.retryAt === 'string' && !Number.isNaN(Date.parse(value.retryAt))) problem.retryAt = value.retryAt;
-  if (typeof value.source === 'string' && value.source.length <= 64) problem.source = value.source;
-  return problem;
+  try {
+    if (!isObject(value)) throw new Error('not an object');
+    const { code, retryAt, source } = value; // One read of each field, so a getter cannot answer twice.
+    if (!problemCodes.includes(code as never)) throw new Error('unknown code');
+    const problem: Problem = { code: code as Problem['code'] };
+    // Values are limited too: a time the app can parse, and a short label. A long string could carry a path or a stack trace.
+    if (typeof retryAt === 'string' && !Number.isNaN(Date.parse(retryAt))) problem.retryAt = retryAt;
+    if (typeof source === 'string' && source.length <= 64) problem.source = source;
+    return problem;
+  } catch {
+    return { code: 'invalid' };
+  }
 }
 
 export function createReader(source: Source, initial: Context): GuardedReader {
@@ -33,9 +39,10 @@ export function createReader(source: Source, initial: Context): GuardedReader {
   let context: Context = Object.freeze({ ...initial });
   let token = 0;
   let counter = 0;
+  const prefix = globalThis.crypto.randomUUID(); // Two readers never issue the same request id.
   const cache = new Map<string, Entry>();
 
-  async function fetchOnce(id: string, own: Context, myToken: number, operation: Operation, input: object, entry: Entry): Promise<unknown> {
+  async function fetchOnce(id: string, own: Context, myToken: number, operation: Operation, input: Record<string, unknown>, entry: Entry): Promise<unknown> {
     const abandoned = new Promise<never>((_, reject) => {
       // Reject first, then abort: the source's own abort handler must not win the race below.
       entry.abandon = error => { reject(error); entry.controller.abort(); };
@@ -49,7 +56,11 @@ export function createReader(source: Source, initial: Context): GuardedReader {
       reply = await Promise.race([source(Object.freeze({ v: 1, id, context: own, operation, input }) as Request, entry.controller.signal), abandoned]);
     } catch (error) {
       if (myToken !== token) throw new ReadError({ code: 'expired' });
-      if (error instanceof ReadError) throw new ReadError(cleanProblem(error.problem));
+      if (error instanceof ReadError) {
+        let raw: unknown;
+        try { raw = error.problem; } catch { /* a hostile getter: cleanProblem reports invalid */ }
+        throw new ReadError(cleanProblem(raw));
+      }
       throw new ReadError({ code: 'unavailable' });
     }
     // Copy the whole reply once. Every check below reads this copy, so a getter or an inherited field cannot differ between check and use.
@@ -62,7 +73,7 @@ export function createReader(source: Source, initial: Context): GuardedReader {
     // A reply for another request, account, session or generation is stale. Never assign it.
     if (reply.id !== id || !sameContext(reply.context as Context, own)) throw new ReadError({ code: 'expired' });
     if (Object.hasOwn(reply, 'problem')) throw new ReadError(cleanProblem(reply.problem));
-    if (!Object.hasOwn(reply, 'result') || !validResult(operation, reply.result)) throw new ReadError({ code: 'invalid' });
+    if (!Object.hasOwn(reply, 'result') || !validResult(operation, input, reply.result)) throw new ReadError({ code: 'invalid' });
     return reply.result; // Already a private copy: the source cannot change it later.
   }
 
@@ -78,18 +89,25 @@ export function createReader(source: Source, initial: Context): GuardedReader {
     },
 
     async read<K extends Operation>(operation: K, input: Operations[K]['input'], options: ReadOptions = {}): Promise<Operations[K]['result']> {
-      const signal = options.signal;
-      if (signal?.aborted) throw new ReadError({ code: 'cancelled' });
-      // Copy first: one read of every own string key, so a getter cannot show the guard one value and the source another.
-      const safe = isObject(input) && !Array.isArray(input) ? Object.freeze(Object.fromEntries(Object.entries(input))) : input;
-      if (!validInput(operation, safe)) throw new ReadError({ code: 'invalid' });
-      const key = JSON.stringify([context, operation, Object.entries(safe).sort(([a], [b]) => a < b ? -1 : 1)]);
+      // Capture the identity first. Nothing the caller controls, such as a getter, can change which context this read belongs to.
+      const own = context;
       const readToken = token;
+      const signal = options.signal;
+      // Copy next: one read of every own string key, so a getter cannot show the guard one value and the source another.
+      let safe: unknown;
+      try {
+        safe = isObject(input) && !Array.isArray(input) ? Object.freeze(Object.fromEntries(Object.entries(input))) : input;
+      } catch {
+        throw new ReadError({ code: 'invalid' });
+      }
+      if (!validInput(operation, safe)) throw new ReadError({ code: 'invalid' });
+      if (signal?.aborted) throw new ReadError({ code: 'cancelled' }); // A getter may have aborted the caller.
+      const key = JSON.stringify([own, operation, Object.entries(safe as object).sort(([a], [b]) => a < b ? -1 : 1)]);
       let entry = cache.get(key);
       if (!entry) {
         const made: Entry = { promise: Promise.resolve(), controller: new AbortController(), waiters: 0, done: false, abandon: () => {} };
         cache.set(key, made);
-        made.promise = fetchOnce(`read-${++counter}`, context, token, operation, safe, made);
+        made.promise = fetchOnce(`${prefix}-${++counter}`, own, readToken, operation, safe as Record<string, unknown>, made);
         made.promise.then(() => { made.done = true; }, () => {
           // Drop a failed read so the next call asks the source again.
           made.done = true;
@@ -112,7 +130,14 @@ export function createReader(source: Source, initial: Context): GuardedReader {
         signal?.addEventListener('abort', onAbort, { once: true });
       });
       try {
-        const value = await Promise.race([shared.promise, cancelled]);
+        let value: unknown;
+        try {
+          value = await Promise.race([shared.promise, cancelled]);
+        } catch (error) {
+          // A failure that arrives after the context changed is stale news: report expired, not the old problem.
+          if (readToken !== token) throw new ReadError({ code: 'expired' });
+          throw error;
+        }
         if (readToken !== token) throw new ReadError({ code: 'expired' });
         if (signal?.aborted) throw new ReadError({ code: 'cancelled' });
         // Each caller gets its own copy, so one caller cannot change what another sees.
