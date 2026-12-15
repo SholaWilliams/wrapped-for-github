@@ -1,0 +1,12 @@
+{
+  "year": 2025,
+  "days": 365,
+  "contributions": 1455,
+  "activeDays": 214,
+  "months": [106, 114, 110, 89, 123, 117, 96, 123, 137, 115, 195, 130],
+  "kinds": ["commits", "pull requests", "reviews", "releases"],
+  "annualTotals": [412, 86, 42, 8],
+  "annualDates": [181, 69, 37, 8],
+  "november12": { "contributions": 46, "records": [23, 5, 4, 0], "totalRecords": 32 },
+  "november13": { "contributions": 0, "records": [0, 0, 0, 0], "totalRecords": 0 }
+}
