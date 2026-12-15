@@ -17,6 +17,8 @@ if (!playwrightRoot || !chromePath) { console.error('Set LOOPFOLIO_PLAYWRIGHT an
 const { chromium } = await import(pathToFileURL(resolve(playwrightRoot, 'node_modules/playwright/index.mjs')).href);
 const captureDir = process.env.LOOPFOLIO_CAPTURE_DIR;
 const only = process.env.LOOPFOLIO_ONLY;
+const suites = ['layout', 'flows', 'zoom'];
+if (only && !suites.includes(only)) { console.error('LOOPFOLIO_ONLY must be one of: ' + suites.join(', ')); process.exit(2); }
 if (captureDir) mkdirSync(captureDir, { recursive: true });
 const here = import.meta.dirname;
 const fontDir = resolve(here, '../../../web/public/fonts');
@@ -288,6 +290,15 @@ async function flows(browser) {
     const backFact = await page.locator('.sample-promise').innerText();
     note('V01 Back to the sample restores the chosen day', backFact.includes('On 13 November, Ayo made 0 contributions.'), backFact);
     await openPage(page, '/demo', pages.demo.heading);
+    await page.getByRole('button', { name: '13 November, 0 contributions' }).click();
+    await page.evaluate(() => { location.hash = 'content'; });
+    await page.getByRole('button', { name: /^14 November,/ }).click();
+    note('V01 sample moving to another day keeps its live facts atomic', await page.locator('.sample-promise').getAttribute('aria-atomic') === 'true' && await page.locator('.sample-card-facts').getAttribute('aria-atomic') === 'true' && (await page.locator('.sample-card-facts').innerText()).includes('14 November'));
+    await page.goBack();
+    await page.waitForFunction(() => !location.hash);
+    const hashBack = await page.locator('.sample-promise').innerText();
+    note('V01 same-page hash Back restores the entry day', hashBack.includes('On 13 November, Ayo made 0 contributions.'), hashBack);
+    await openPage(page, '/demo', pages.demo.heading);
 
     // Month change keeps the calendar working.
     await page.getByRole('button', { name: 'Previous month' }).click();
@@ -327,6 +338,13 @@ async function flows(browser) {
     note('V01 focus moves off a disabled month arrow', arrowFocus.nextDisabled === true && arrowFocus.active === 'Previous month', JSON.stringify(arrowFocus));
     await page.getByRole('button', { name: 'Previous month' }).click();
     await page.waitForFunction(() => document.querySelector('dialog.calendar .month-head .mono')?.textContent === 'November / 2025');
+    await page.getByRole('button', { name: 'Previous month' }).click();
+    await page.waitForFunction(() => document.querySelector('dialog.calendar .month-head .mono')?.textContent === 'October / 2025');
+    await page.evaluate(() => { (document.activeElement)?.blur(); document.querySelector('dialog.calendar [aria-label="Next month"]')?.click(); });
+    await page.waitForFunction(() => document.querySelector('dialog.calendar .month-head .mono')?.textContent === 'November / 2025');
+    const notStolen = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? 'body');
+    note('V01 an enabled month arrow does not steal focus', notStolen !== 'Previous month', notStolen);
+    note('V01 calendar facts are an atomic live region', await page.locator('dialog.calendar [aria-live="polite"]').getAttribute('aria-atomic') === 'true');
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('dialog[open]'));
     note('V01 Escape closes the calendar and returns focus to Pick a day', (await state(page)).active.startsWith('Pick a day'), JSON.stringify(await state(page)));
@@ -355,6 +373,16 @@ async function flows(browser) {
     note('V01 a second Back leaves Home for How it works', (await state(page)).path === '/how-it-works', JSON.stringify(await state(page)));
     await page.goForward();
     await page.getByRole('heading', { level: 1, name: pages.home.heading, exact: true }).waitFor();
+    // A reload with the calendar open starts closed and does not leave a duplicate Home step.
+    await page.getByRole('button', { name: /^Pick a day/ }).click();
+    await page.locator('dialog.calendar[open]').waitFor();
+    await page.reload();
+    await page.getByRole('heading', { level: 1, name: pages.home.heading, exact: true }).waitFor();
+    await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+    await page.waitForTimeout(150);
+    await page.goBack();
+    await page.getByRole('heading', { level: 1, name: pages.method.heading, exact: true }).waitFor();
+    note('V01 reload with the calendar open leaves no duplicate Home step', (await state(page)).path === '/how-it-works', JSON.stringify(await state(page)));
 
     // Skip link and heading focus on arrival.
     await openPage(page, '/', pages.home.heading);
@@ -418,19 +446,14 @@ async function flows(browser) {
     // Every anchor on every public page points at a page that loads directly.
     for (const info of Object.values(pages)) {
       await openPage(page, info.path, info.heading);
-      const links = await page.evaluate(() => [...document.querySelectorAll('a[href]')].map(a => ({
-        href: a.getAttribute('href') ?? '',
-        fragment: !a.hash || !!document.getElementById(decodeURIComponent(a.hash.slice(1)))
-      })));
+      const links = await page.evaluate(() => [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href') ?? ''));
       const seen = new Set();
-      for (const link of links) {
-        const href = link.href;
+      for (const href of links) {
         if (seen.has(href)) continue;
         seen.add(href);
         const url = new URL(href, origin);
         note(`V01 link ${info.path} -> ${href} stays on this origin`, url.origin === origin, href);
         note(`V01 link ${info.path} -> ${href} has no query`, url.search === '', href);
-        note(`V01 link ${info.path} -> ${href} fragment target exists`, link.fragment, href);
         note(`V01 link ${info.path} -> ${href} is a known page`, PATH_OK.includes(url.pathname.replace(/(.)\/$/, '$1')), href);
         const probe = await desktop.newPage();
         try {
@@ -438,6 +461,8 @@ async function flows(browser) {
           await probe.locator('h1').first().waitFor({ timeout: 5000 });
           const heading = await probe.locator('h1').first().innerText();
           note(`V01 link ${href} resolves on direct load`, heading.length > 0 && heading !== 'Page not found', heading);
+          const fragmentOk = await probe.evaluate(() => !location.hash || !!document.getElementById(decodeURIComponent(location.hash.slice(1))));
+          note(`V01 link ${href} fragment target exists at destination`, fragmentOk, href);
         } catch (error) {
           note(`V01 link ${href} resolves on direct load`, false, String(error).split('\n')[0]);
         } finally { await probe.close(); }

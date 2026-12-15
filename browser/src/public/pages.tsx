@@ -15,9 +15,10 @@ type CalendarState = { calendar?: boolean; sampleDay?: unknown } | null;
 export function Home() {
   const [open, setOpen] = useState(false);
   const [day, setDay] = useState(highlight);
-  // The dialog owns one history entry, so Back closes it before it leaves the page. A reload starts closed.
+  // The dialog owns one history entry, so Back closes it before it leaves the page. A reload starts closed and
+  // removes that entry, so no duplicate Home step stays behind.
   useEffect(() => {
-    if ((history.state as CalendarState)?.calendar) history.replaceState(null, '');
+    if ((history.state as CalendarState)?.calendar) history.back();
     const sync = () => setOpen((history.state as CalendarState)?.calendar === true);
     addEventListener('popstate', sync);
     return () => removeEventListener('popstate', sync);
@@ -66,6 +67,13 @@ function savedDay(): number {
 
 export function SamplePage() {
   const [day, setDay] = useState(savedDay);
+  // A same-page hash step can move through entries while the page stays mounted. Keep the day in step with the entry.
+  useEffect(() => {
+    const sync = () => setDay(savedDay());
+    addEventListener('popstate', sync);
+    addEventListener('hashchange', sync);
+    return () => { removeEventListener('popstate', sync); removeEventListener('hashchange', sync); };
+  }, []);
   const choose = (next: number) => {
     setDay(next);
     // The chosen fictional day belongs to this history entry, so Back to the sample restores it.
@@ -78,15 +86,15 @@ export function SamplePage() {
       <div className="sample-copy">
         <p className="eyebrow"><span className="square" aria-hidden="true" />Sample year / 2025</p>
         <h1 className="sample-title" data-heading tabIndex={-1}>One day <span>stood out.</span></h1>
-        <p className="sample-promise" aria-live="polite">On {formatDate(d.date)}, Ayo made {d.contributions} {d.contributions === 1 ? 'contribution' : 'contributions'}. Pick a square to see another day.</p>
+        <p className="sample-promise" aria-live="polite" aria-atomic="true">On {formatDate(d.date)}, Ayo made {d.contributions} {d.contributions === 1 ? 'contribution' : 'contributions'}. Pick a square to see another day.</p>
         <p className="sample-summary mono">Fictional · {contributions.toLocaleString('en-US')} contributions · {activeDays} active days</p>
         <Link href="/how-it-works" className="text-link">How the year is counted <Icon name="arrow" /></Link>
       </div>
       <div className="sample-art">
         <div className="sample-card">
           <Month index={day} onChoose={choose} />
-          <div className="sample-card-facts" aria-live="polite">
-            <p><b>{d.contributions} GitHub {d.contributions === 1 ? 'contribution' : 'contributions'}</b></p>
+          <div className="sample-card-facts" aria-live="polite" aria-atomic="true">
+            <p><b>{d.contributions} GitHub {d.contributions === 1 ? 'contribution' : 'contributions'}</b> · {formatDate(d.date)}</p>
             <p className="sample-records">{total} local {total === 1 ? 'record' : 'records'} · {recordsText(d.records)}</p>
           </div>
         </div>

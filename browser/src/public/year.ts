@@ -1,5 +1,6 @@
-// Loopfolio B02: the fictional 2025 sample year, copied from demo/year.ts so the browser build keeps its own copy.
-// The landing test compares this copy whole-object against demo/year.ts. Keep native calendar dates independent of archive-zone records.
+// Loopfolio B02: the fictional 2025 sample year data, copied from demo/year.ts so the browser build keeps its own copy.
+// The landing test compares the shared year data against demo/year.ts. Story scenes and cue timings stay in demo/year.ts until B03.
+// Keep native calendar dates independent of archive-zone records.
 const DAY = 86400000;
 export const highlight = 315; // 12 Nov
 export const kinds = ['commits', 'pull requests', 'reviews', 'releases'] as const;

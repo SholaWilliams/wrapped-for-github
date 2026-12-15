@@ -4,7 +4,7 @@ import test from 'node:test';
 import * as demo from '../../../demo/year.ts';
 import * as pub from '../../src/public/year.ts';
 
-test('the browser sample year is identical to demo/year.ts', () => {
+test('the browser sample year matches the shared data in demo/year.ts', () => {
   assert.deepEqual(pub.days, demo.days);
   assert.deepEqual(pub.months, demo.months);
   assert.deepEqual(pub.stats, demo.stats);

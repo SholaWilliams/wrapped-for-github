@@ -15,23 +15,23 @@ export function Month({ index, onChoose }: { index: number; onChoose: (n: number
   const first = days.indexOf(months[m][0]);
   const prev = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
-  const stepped = useRef(false);
-  // When a month step disables the button that had focus, move focus to the other arrow instead of losing it.
+  const stepped = useRef<'prev' | 'next' | null>(null);
+  // When a month step disables the arrow that was activated, move focus to the other arrow instead of losing it.
   useLayoutEffect(() => {
-    if (!stepped.current) return;
-    stepped.current = false;
-    const active = document.activeElement as HTMLButtonElement | null;
-    if (!active || active === document.body || active.disabled) (prev.current?.disabled ? next.current : prev.current)?.focus();
+    const direction = stepped.current;
+    stepped.current = null;
+    if (direction === 'next' && next.current?.disabled) prev.current?.focus();
+    else if (direction === 'prev' && prev.current?.disabled) next.current?.focus();
   }, [m]);
-  const step = (target: number) => { stepped.current = true; onChoose(target); };
+  const step = (direction: 'prev' | 'next', target: number) => { stepped.current = direction; onChoose(target); };
   return (
     <div className="month">
       <div className="month-head">
-        <button ref={prev} type="button" className="icon-button" aria-label="Previous month" disabled={!m} onClick={() => step(first - 1)}>
+        <button ref={prev} type="button" className="icon-button" aria-label="Previous month" disabled={!m} onClick={() => step('prev', first - 1)}>
           <Icon name="back" />
         </button>
         <span className="mono">{d.date.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })} / 2025</span>
-        <button ref={next} type="button" className="icon-button" aria-label="Next month" disabled={m === 11} onClick={() => step(first + months[m].length)}>
+        <button ref={next} type="button" className="icon-button" aria-label="Next month" disabled={m === 11} onClick={() => step('next', first + months[m].length)}>
           <Icon name="next" />
         </button>
       </div>
@@ -69,7 +69,7 @@ export function CalendarBody({ index, onChoose, onClose }: { index: number; onCh
         <button type="button" className="icon-button" aria-label="Close calendar" onClick={onClose}><Icon name="close" /></button>
       </div>
       <Month index={index} onChoose={onChoose} />
-      <div aria-live="polite">
+      <div aria-live="polite" aria-atomic="true">
         <p className="cal-count"><b>{d.contributions} GitHub {d.contributions === 1 ? 'contribution' : 'contributions'}</b> · {formatDate(d.date)}</p>
         <p className="cal-records"><b>{total} local records</b> · {recordsText(d.records)}</p>
       </div>
