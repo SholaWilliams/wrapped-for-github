@@ -60,15 +60,18 @@ function diffYear(label: string, want: YearExpectation, got: YearObservation, fr
   same('streak', want.streak, got.streak);
   same('month totals', want.monthTotals, got.monthTotals);
   same('weekday totals', want.weekdayTotals, got.weekdayTotals);
-  if (want.averagePerActiveDay === null) same('average', null, got.average);
+  if (want.averagePerActiveDay === null) { if (got.average !== null) out.push(`${label} average: expected null, got ${got.average}`); }
   else {
     const [numerator, denominator] = want.averagePerActiveDay;
-    if (got.average === null || Math.abs(got.average * denominator - numerator) > 1e-9) same('average', numerator / denominator, got.average);
+    if (got.average === null || !Number.isFinite(got.average) || Math.abs(got.average * denominator - numerator) > 1e-9) {
+      same('average', numerator / denominator, got.average);
+    }
   }
   // The tie set a headline layer can read from the engine's own month rows must equal the hand-calculated tie set.
   const high = Math.max(...got.monthTotals.map(total => total ?? 0));
   const tied = high > 0 ? got.monthTotals.flatMap((total, index) => total === high ? [`${want.year}-${String(index + 1).padStart(2, '0')}`] : []) : [];
   same('tied months from engine rows', want.peakMonths?.months ?? [], tied);
+  same('peak value from engine rows', want.peakMonths?.value ?? 0, high);
   // The engine's own peak fields. A frozen divergence replaces the oracle value and is logged in expected.json.
   const tie = (want.peakMonths?.months.length ?? 0) > 1;
   if (tie && !('mostActiveMonth' in frozen)) out.push(`${label}: tied peak has no frozen divergence`);
@@ -109,46 +112,61 @@ test('F03: a year with one positive date matches, and the engine headline fields
 
 test('F04: with Jan 2 removed, Jan 2 is unknown and no verified total, streak or peak appears; D2 is frozen', () => {
   const want = oracle.cases['F04-missing-date'];
-  const { got, stored, observedSumExposed } = run(cases.f04MissingDate(injected), (analytics, db) => ({
+  const { got, stored, receiptRecords, exposedTotals } = run(cases.f04MissingDate(injected), (analytics, db) => ({
     got: observeYear(analytics, 2025),
+    receiptRecords: (db.prepare("SELECT records FROM pagination_checkpoints WHERE kind='calendar' AND scope='2025'").get() as { records: number }).records,
     stored: db.prepare('SELECT github_date AS date, count FROM calendar_entries ORDER BY github_date').all() as { date: string; count: number }[],
-    observedSumExposed: [analytics.year(2025).calendar.contributions, analytics.allTime().calendar.contributions].includes(want.observedSum)
+    exposedTotals: [analytics.year(2025).calendar.contributions, analytics.allTime().calendar.contributions]
   }));
   const out: string[] = [];
   const same = (name: string, expected: unknown, actual: unknown) => {
     if (JSON.stringify(expected) !== JSON.stringify(actual)) out.push(`F04 ${name}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
   };
   // Stored input: 364 rows, the observed sum, the known rows, and no Jan 2.
-  same('stored row count', want.cells - want.unknownDates.length, stored.length);
+  const knownDates = datesOf(want.year).filter(date => !want.unknownDates.includes(date));
+  same('stored dates', knownDates, stored.map(row => row.date));
+  same('receipt records', knownDates.length, receiptRecords);
+  same('expected days', want.cells, got.expectedDays);
+  same('lower bound flag', want.observedSumIsLowerBound, got.status !== 'verified');
   same('observed sum', want.observedSum, stored.reduce((sum, row) => sum + row.count, 0));
   for (const date of want.unknownDates) same(`stored ${date}`, undefined, stored.find(row => row.date === date));
   for (const [date, count] of Object.entries(want.knownRows)) same(`stored ${date}`, count, stored.find(row => row.date === date)?.count);
   // Engine claims that must hold now: the unknown date stays unknown, and nothing is called verified.
   for (const date of want.unknownDates) same(`engine ${date}`, null, got.cells.find(([cell]) => cell === date)?.[1]);
   same('verified annual total', want.verifiedAnnualTotal, got.total);
+  same('month totals', Array(12).fill(null), got.monthTotals);
+  same('weekday totals', null, got.weekdayTotals);
+  same('active days', null, got.activeDays);
+  same('active months', null, got.activeMonths);
+  same('average', null, got.average);
   same('streak', want.streak, got.streak);
   same('peak month', want.peakMonths, got.mostActiveMonth);
+  same('peak day', null, got.mostActiveDay);
+  same('peak weekday', null, got.mostActiveWeekday);
   // Divergence D2, frozen: the engine withholds every row and does not expose the observed sum.
   const frozen = oracle.divergences.D2.engine;
   same('D2 status', frozen.calendarStatus, got.status);
   same('D2 known cells', frozen.knownCells, got.cells.filter(([, count]) => count !== null).length);
   same('D2 year contributions', frozen.yearContributions, got.total);
-  same('D2 observed sum exposed', frozen.observedSumExposed, observedSumExposed);
+  same('D2 observed sum exposed', frozen.observedSumExposed, exposedTotals.some(total => total !== null));
   assert.deepEqual(out, []);
 });
 
 test('F04: one blocked organization of three leaves 2 of 3 checked and keeps the native calendar (one repository per organization)', () => {
   const want = oracle.cases['F04-blocked-organization'];
-  const { got, coverage, commits, scoped } = run(cases.f04BlockedOrganization(injected), analytics => {
+  const { got, coverage, commits, scoped, owners } = run(cases.f04BlockedOrganization(injected), (analytics, db) => {
     const year = analytics.year(2025);
     return { got: observeYear(analytics, 2025), coverage: year.coverage.activity.authoredCommits,
-      commits: year.activity.authoredCommits, scoped: year.coverage.repositoriesInLatestRun };
+      commits: year.activity.authoredCommits, scoped: year.coverage.repositoriesInLatestRun,
+      owners: db.prepare('SELECT count(*) AS repositories, count(DISTINCT c.id) AS organizations FROM repositories r JOIN contributors c ON c.id = r.owner_id AND c.kind = \'Organization\'').get() as { repositories: number; organizations: number } };
   });
   assert.deepEqual(diffYear('F04-org calendar', f02, got, { mostActiveMonth: oracle.divergences.D1.engine.mostActiveMonth }), []);
   assert.equal(got.total, want.nativeCalendarTotal);
+  assert.deepEqual({ ...owners }, { repositories: want.organizations.known, organizations: want.organizations.known }, 'one repository per organization');
   assert.equal(scoped, want.organizations.known);
   assert.equal(coverage.verifiedRepositories, want.organizations.checked);
   assert.equal(coverage.scopedRepositories - coverage.verifiedRepositories, want.organizations.blocked);
+  assert.equal(want.authoredCommitsIsLowerBound, coverage.status !== 'verified');
   assert.equal(coverage.status, 'partial', 'two of three is never verified');
   assert.equal(commits, want.authoredCommitsObserved);
 });
@@ -158,9 +176,10 @@ function f05Diff(zone: 'lagos' | 'utc', shift: number) {
   const want = oracle.cases.F05;
   const seen = run(cases.f05(name, shift), analytics => ({
     days: Object.fromEntries(['2024-12-31', '2025-01-01'].map(date => [date, observeDay(analytics, date)])),
-    year: observeYear(analytics, 2025)
+    year: observeYear(analytics, want.nativeYear)
   }));
   const out: string[] = [];
+  if (seen.year.cells.length !== datesOf(want.nativeYear).length) out.push(`F05 ${name} native cells: expected ${datesOf(want.nativeYear).length}, got ${seen.year.cells.length}`);
   for (const [date, row] of Object.entries(want[zone] as Record<string, { records: number; native: number | null }>)) {
     const day = seen.days[date];
     if (day.records !== row.records) out.push(`F05 ${name} ${date} records: expected ${row.records}, got ${day.records}`);

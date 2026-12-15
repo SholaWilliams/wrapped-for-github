@@ -118,14 +118,18 @@ export function run<T>(spec: StoreSpec, observe: (analytics: Analytics, db: Data
   const previous = process.env.WRAPPED_TIME_ZONE;
   const previousZone = timeZone();
   process.env.WRAPPED_TIME_ZONE = spec.zone;
-  const db = openStore(':memory:');
+  let db: DatabaseSync | undefined;
   try {
+    db = openStore(':memory:');
     populate(db, spec);
     return observe(new Analytics(db), db);
   } finally {
-    db.close();
-    if (previous === undefined) delete process.env.WRAPPED_TIME_ZONE;
-    else process.env.WRAPPED_TIME_ZONE = previous;
-    setTimeZone(previousZone);
+    try {
+      if (db?.isOpen) db.close();
+    } finally {
+      if (previous === undefined) delete process.env.WRAPPED_TIME_ZONE;
+      else process.env.WRAPPED_TIME_ZONE = previous;
+      setTimeZone(previousZone);
+    }
   }
 }
