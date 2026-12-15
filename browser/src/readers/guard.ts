@@ -102,6 +102,7 @@ export function createReader(source: Source, initial: Context): GuardedReader {
       }
       if (!validInput(operation, safe)) throw new ReadError({ code: 'invalid' });
       if (signal?.aborted) throw new ReadError({ code: 'cancelled' }); // A getter may have aborted the caller.
+      if (readToken !== token) throw new ReadError({ code: 'expired' }); // Or moved the reader to another context and back.
       const key = JSON.stringify([own, operation, Object.entries(safe as object).sort(([a], [b]) => a < b ? -1 : 1)]);
       let entry = cache.get(key);
       if (!entry) {

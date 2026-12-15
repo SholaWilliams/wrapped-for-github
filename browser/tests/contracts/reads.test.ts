@@ -230,14 +230,28 @@ test('a getter run during a read cannot move the read to another account', async
   for (const accountKey of seen.accounts) assert.equal(accountKey, 'account-fictional-1', 'the request kept the identity the read started with');
 });
 
-test('a read that started under one context is never cached under another', async () => {
+test('a read that started under one context is never dispatched or cached under another', async () => {
   const generations: string[] = [];
   const echo: Source = async request => { generations.push(request.context.generation); return { v: 1, id: request.id, context: request.context, result: YEARS }; };
   const reader = createReader(echo, context(2025));
   const options = { get signal(): undefined { reader.setContext(context(2025, { generation: 'generation-2' })); return undefined; } };
   assert.equal(await problemOf(reader.read('years', {}, options)), 'expired');
   assert.deepEqual(await reader.read('years', {}), YEARS);
-  assert.deepEqual(generations, ['generation-1', 'generation-2'], 'the second read asked its own source call, it did not reuse the first');
+  assert.deepEqual(generations, ['generation-2'], 'the stale read was never dispatched and the new read asked its own question');
+});
+
+test('a read whose getter moved the reader away and back is expired and leaves nothing behind', async () => {
+  const { source, seen } = counting(createFixtureSource(dataset()));
+  const reader = createReader(source, context(2025));
+  const options = { get signal(): undefined {
+    reader.setContext(context(2025, { accountKey: 'account-fictional-2' }));
+    reader.setContext(context(2025));
+    return undefined;
+  } };
+  assert.equal(await problemOf(reader.read('years', {}, options)), 'expired');
+  assert.equal(seen.calls, 0, 'the stale read was never dispatched');
+  assert.deepEqual(await reader.read('years', {}), YEARS);
+  assert.equal(seen.calls, 1);
 });
 
 test('a result must be the one that was asked for: month, year, day and calendar are tied to their request', async () => {
