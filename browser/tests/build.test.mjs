@@ -28,11 +28,12 @@ test('browser build rejects local files outside its client source', async () => 
 
 test('browser build emits only its HTML, script and stylesheet', async () => {
   const result = await runBuild();
-  const names = result.output.map(file => file.fileName).sort();
+  const names = result.output.map(file => file.fileName);
   assert.equal(names.length, 3);
-  assert.match(names[0], /^assets\/index-[\w-]+\.css$/);
-  assert.match(names[1], /^assets\/index-[\w-]+\.js$/);
-  assert.equal(names[2], 'index.html');
+  // One of each, whatever order the hashes happen to sort in.
+  assert.equal(names.filter(name => /^assets\/index-[\w-]+\.css$/.test(name)).length, 1);
+  assert.equal(names.filter(name => /^assets\/index-[\w-]+\.js$/.test(name)).length, 1);
+  assert.equal(names.filter(name => name === 'index.html').length, 1);
 });
 
 test('browser build rejects a local file referenced by an asset URL', async () => {

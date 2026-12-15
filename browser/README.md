@@ -33,3 +33,18 @@ npx --no-install tsc --noEmit -p browser/tests/contracts
 ```
 
 `tests/contracts/adapter.ts` is test-only. It reads the local Analytics class (Node and SQLite) into plain data. Never import it from `src`.
+
+## Navigation shell (B01)
+
+`src/shell` holds the routes, the router and the pages. The five public URLs are `/`, `/demo`, `/how-it-works`, `/soundtrack` and `/privacy`. The private shell is `/app`. It is one document, so the audio root (`#audio-root`, outside the page outlet) is never rebuilt on a move. `src/ui` holds the header, the dialog primitive and the styles.
+
+Inside `/app` a move is a local place with an opaque handle in the history entry. The place itself lives in memory (`src/shell/places.ts`). A reload or an expired handle shows a safe entry. The address bar and the page title never hold anything about an account. The chapters in the shell are synthetic test content.
+
+The fonts are not bundled (their licence forbids redistribution through the repository). The build leaves `/fonts/*.woff2` as run-time URLs, and the page reads well in the fallback stack without them.
+
+```sh
+node --test browser/tests/navigation/places.test.ts
+LOOPFOLIO_CHROME=<chrome.exe> LOOPFOLIO_PLAYWRIGHT=<folder with node_modules/playwright> node browser/tests/navigation/chrome.mjs
+```
+
+`chrome.mjs` is the V01 and V02 check in real Chrome: three sizes with real fonts, fallback fonts and reduced motion; real 200% page zoom; keyboard, touch, Back, Escape, reload, forged handles, titles and URLs, and the audio root. Set `LOOPFOLIO_CAPTURE_DIR` to save screenshots and `LOOPFOLIO_ONLY=layout|flows|zoom` to run one part.
