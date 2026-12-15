@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "source": "reports/loopfolio/build/cases.md F02-F05. Calculated by hand on 15 December 2026. No value comes from the engine or from the fixture builders.",
+  "weekdayKey": "Sunday = 0 ... Saturday = 6. 2025-01-01 is a Wednesday. 2024-01-01 is a Monday. 2025-02-01 is a Saturday. 2024-02-01 and 2024-02-29 are Thursdays.",
+  "cases": {
+    "F02": {
+      "year": 2025,
+      "cells": 365,
+      "nonZero": { "2025-01-01": 3, "2025-01-02": 2, "2025-02-01": 5 },
+      "total": 10,
+      "activeDays": 3,
+      "activeMonths": 2,
+      "averagePerActiveDay": [10, 3],
+      "streak": { "start": "2025-01-01", "end": "2025-01-02", "days": 2 },
+      "monthTotals": [5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "weekdayTotals": [0, 0, 0, 3, 2, 0, 5],
+      "peakMonths": { "value": 5, "months": ["2025-01", "2025-02"] },
+      "peakDay": { "date": "2025-02-01", "count": 5 },
+      "peakWeekday": { "weekday": 6, "count": 5 }
+    },
+    "F03": {
+      "year": 2024,
+      "cells": 366,
+      "nonZero": { "2024-01-01": 3, "2024-01-02": 2, "2024-02-01": 5, "2024-02-29": 1 },
+      "total": 11,
+      "activeDays": 4,
+      "activeMonths": 2,
+      "averagePerActiveDay": [11, 4],
+      "streak": { "start": "2024-01-01", "end": "2024-01-02", "days": 2 },
+      "monthTotals": [5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "weekdayTotals": [0, 3, 2, 0, 6, 0, 0],
+      "peakMonths": { "value": 6, "months": ["2024-02"] },
+      "peakDay": { "date": "2024-02-01", "count": 5 },
+      "peakWeekday": { "weekday": 4, "count": 6 }
+    },
+    "F03-empty": {
+      "year": 2024,
+      "cells": 366,
+      "nonZero": {},
+      "total": 0,
+      "activeDays": 0,
+      "activeMonths": 0,
+      "averagePerActiveDay": null,
+      "streak": null,
+      "monthTotals": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "weekdayTotals": [0, 0, 0, 0, 0, 0, 0],
+      "peakMonths": null,
+      "peakDay": null,
+      "peakWeekday": null
+    },
+    "F03-single": {
+      "year": 2024,
+      "cells": 366,
+      "nonZero": { "2024-02-29": 1 },
+      "total": 1,
+      "activeDays": 1,
+      "activeMonths": 1,
+      "averagePerActiveDay": [1, 1],
+      "streak": { "start": "2024-02-29", "end": "2024-02-29", "days": 1 },
+      "monthTotals": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "weekdayTotals": [0, 0, 0, 0, 1, 0, 0],
+      "peakMonths": { "value": 1, "months": ["2024-02"] },
+      "peakDay": { "date": "2024-02-29", "count": 1 },
+      "peakWeekday": { "weekday": 4, "count": 1 },
+      "headline": "none"
+    },
+    "F04-missing-date": {
+      "year": 2025,
+      "cells": 365,
+      "unknownDates": ["2025-01-02"],
+      "knownRows": { "2025-01-01": 3, "2025-02-01": 5 },
+      "observedSum": 8,
+      "observedSumIsLowerBound": true,
+      "verifiedAnnualTotal": null,
+      "streak": null,
+      "peakMonths": null
+    },
+    "F04-blocked-organization": {
+      "year": 2025,
+      "organizations": { "known": 3, "checked": 2, "blocked": 1 },
+      "authoredCommitsObserved": 2,
+      "authoredCommitsIsLowerBound": true,
+      "nativeCalendarTotal": 10
+    },
+    "F05": {
+      "instantUtc": "2024-12-31T23:30:00Z",
+      "nativeYear": 2025,
+      "nativeYearTotal": 0,
+      "lagos": {
+        "2024-12-31": { "records": 0, "native": null },
+        "2025-01-01": { "records": 1, "native": 0 }
+      },
+      "utc": {
+        "2024-12-31": { "records": 1, "native": null },
+        "2025-01-01": { "records": 0, "native": 0 }
+      }
+    }
+  },
+  "divergences": {
+    "D1": {
+      "case": "F02",
+      "engine": { "mostActiveMonth": { "month": "2025-01", "count": 5 } },
+      "proposed": "Name both months as tied at 5.",
+      "note": "The engine breaks the tie by earliest month (analytics-definition.md, Most active month) and returns no tie marker."
+    },
+    "D2": {
+      "case": "F04-missing-date",
+      "engine": { "calendarStatus": "unavailable", "knownCells": 0, "yearContributions": null, "observedSumExposed": false },
+      "proposed": "Show 364 known dates and the observed sum 8 as a lower bound. Jan 2 is unknown.",
+      "note": "The engine accepts a calendar year only when every date is present. One missing date withholds all 365 rows and the observed sum."
+    },
+    "D3": {
+      "case": "F03-single",
+      "engine": {
+        "mostActiveMonth": { "month": "2024-02", "count": 1 },
+        "mostActiveDay": { "date": "2024-02-29", "count": 1 },
+        "mostActiveWeekday": { "weekday": 4, "count": 1 }
+      },
+      "proposed": "One observed date carries a scene and no headline.",
+      "note": "The engine returns peak fields for a single positive date. The headline layer must apply the gate."
+    }
+  }
+}
