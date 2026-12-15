@@ -26,7 +26,9 @@ function fromHistory(): State {
     return { status: 'ready', handle: fresh, place: { ...entryPlace } };
   }
   const place = handles.read(handle);
-  return place ? { status: 'ready', handle: handle as string, place } : { status: 'lost' };
+  if (place) return { status: 'ready', handle: handle as string, place };
+  history.replaceState(history.state, '', '/app'); // The safe entry shows no inbound query or hash either.
+  return { status: 'lost' };
 }
 
 export function PrivateShell() {
@@ -56,6 +58,8 @@ export function PrivateShell() {
   useEffect(() => {
     if (arrival.current === 'overlay') return; // The dialog takes focus itself, and the page behind stays where it is.
     if (arrival.current === 'restore' && place) {
+      // A day dialog takes focus itself. Only the page behind it goes back to where it was.
+      if (place.day) { scrollTo({ top: place.scroll, behavior: 'instant' }); return; }
       if (place.focus) document.querySelector<HTMLElement>(`[data-focus-id="${CSS.escape(place.focus)}"]`)?.focus({ preventScroll: true });
       else document.querySelector<HTMLElement>('[data-heading]')?.focus({ preventScroll: true });
       scrollTo({ top: place.scroll, behavior: 'instant' });
@@ -70,10 +74,12 @@ export function PrivateShell() {
     if (current.status !== 'ready') return;
     // Remember where this place was left, so Back can put the user there again.
     handles.update(current.handle, { scroll: scrollY, ...(options.focusFrom ? { focus: options.focusFrom } : {}) });
-    const next: Place = { ...current.place, ...patch, focus: null, scroll: 0 };
+    const overlay = Object.keys(patch).every(key => key === 'day');
+    // A dialog opens over the same page, so its place keeps the scroll: Forward then reopens it where it was.
+    const next: Place = { ...current.place, ...patch, focus: null, scroll: overlay ? scrollY : 0 };
     const handle = handles.save(next);
     history[options.replace ? 'replaceState' : 'pushState']({ handle }, '');
-    arrival.current = Object.keys(patch).every(key => key === 'day') ? 'overlay' : 'arrive';
+    arrival.current = overlay ? 'overlay' : 'arrive';
     setState({ status: 'ready', handle, place: next });
   }, [setState]);
 

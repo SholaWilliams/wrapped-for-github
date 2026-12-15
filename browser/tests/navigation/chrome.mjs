@@ -358,6 +358,19 @@ async function edges(browser) {
     note('V02 edges an inbound query and hash are not kept', clean[0] === '' && clean[1] === '' && /^\{"handle":"[0-9a-z]{18}"\}$/.test(clean[2]), JSON.stringify(clean));
   } finally { await opener.close(); }
 
+  // The safe entry, and Start from the beginning, show no inbound query or hash.
+  const lost = await browser.newContext({ viewport: { width: 1280, height: 552 } });
+  const lp = await lost.newPage();
+  try {
+    await openChapter(lp, 1);
+    await lp.evaluate(() => history.replaceState(history.state, '', '/app?account=example#example'));
+    await lp.reload();
+    await lp.getByRole('heading', { name: /could not restore/ }).waitFor();
+    note('V02 edges the safe entry shows no inbound query or hash', await lp.evaluate(() => location.search === '' && location.hash === ''), await lp.evaluate(() => location.href));
+    await lp.getByRole('button', { name: 'Start from the beginning' }).click();
+    note('V02 edges Start from the beginning leaves a clean address and entry', await lp.evaluate(() => location.search === '' && location.hash === '' && /^\{"handle":"[0-9a-z]{18}"\}$/.test(JSON.stringify(history.state))), await lp.evaluate(() => location.href + ' ' + JSON.stringify(history.state)));
+  } finally { await lost.close(); }
+
   // A short phone, so the page scrolls: opening and closing a surface must not move it.
   const phone = await browser.newContext({ viewport: { width: 360, height: 420 }, hasTouch: true, isMobile: true });
   const small = await phone.newPage();
@@ -380,6 +393,16 @@ async function edges(browser) {
     await small.keyboard.press('Escape');
     await small.waitForFunction(() => !document.querySelector('dialog[open]'));
     note('V02 edges closing the day returns to the same scroll', Math.abs((await small.evaluate(() => scrollY)) - y) < 2, String(await small.evaluate(() => scrollY)));
+    // Forward reopens the day where the page was, not at the top.
+    await small.locator('.cell').nth(1).tap();
+    await small.locator('dialog.day[open]').waitFor();
+    await small.goBack();
+    await small.waitForFunction(() => !document.querySelector('dialog[open]'));
+    await small.goForward();
+    await small.locator('dialog.day[open]').waitFor();
+    note('V02 edges Forward reopens the day at the same scroll', Math.abs((await small.evaluate(() => scrollY)) - y) < 2, String(await small.evaluate(() => scrollY)));
+    await small.goBack();
+    await small.waitForFunction(() => !document.querySelector('dialog[open]'));
     // A swipe inside a dialog is not a swipe between chapters.
     const cdp = await phone.newCDPSession(small);
     await small.locator('.cell').nth(1).tap();
