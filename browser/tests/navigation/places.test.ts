@@ -97,3 +97,38 @@ test('update changes a saved place, and updating a lost handle does nothing', ()
   store.update('missing', { focus: 'x' });
   assert.equal(store.size, 1);
 });
+
+// R1 and R2: the store follows the history stack, so a move frees what it makes unreachable and a live entry is never pushed out.
+test('a replace move frees the handle it replaces', () => {
+  const store = createHandleStore();
+  const a = store.save(entryPlace);
+  const b = store.replace(a, { ...entryPlace, chapter: 1 });
+  assert.equal(store.read(a), undefined);
+  assert.equal(store.read(b)!.chapter, 1);
+  assert.equal(store.size, 1);
+});
+
+test('a new push frees the entries Forward could have reached, and keeps the ones below', () => {
+  const store = createHandleStore();
+  const base = store.save(entryPlace);
+  const first = store.push(base, { ...entryPlace, day: '2025-01-06' });
+  const second = store.push(base, { ...entryPlace, day: '2025-01-07' }); // Back to base happened, then another day
+  assert.equal(store.read(first), undefined, 'the abandoned forward entry is gone');
+  assert.equal(store.read(second)!.day, '2025-01-07');
+  assert.notEqual(store.read(base), undefined);
+  assert.equal(store.size, 2);
+});
+
+test('a long session of replace moves and day cycles never evicts an entry the history still holds', () => {
+  const store = createHandleStore({ limit: 100 });
+  const list = store.save(entryPlace);
+  let current = store.push(list, { ...entryPlace, view: 'chapter' });
+  for (let i = 0; i < 500; i++) {
+    const day = store.push(current, { ...entryPlace, view: 'chapter', day: '2025-01-06' });
+    assert.notEqual(store.read(day), undefined);
+    current = store.replace(current, { ...entryPlace, view: 'chapter', chapter: i % 3 });
+  }
+  assert.notEqual(store.read(list), undefined, 'the entry below the chapter is still restorable');
+  assert.notEqual(store.read(current), undefined);
+  assert.ok(store.size <= 4, String(store.size));
+});

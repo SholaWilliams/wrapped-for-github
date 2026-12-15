@@ -371,6 +371,40 @@ async function edges(browser) {
     note('V02 edges Start from the beginning leaves a clean address and entry', await lp.evaluate(() => location.search === '' && location.hash === '' && /^\{"handle":"[0-9a-z]{18}"\}$/.test(JSON.stringify(history.state))), await lp.evaluate(() => location.href + ' ' + JSON.stringify(history.state)));
   } finally { await lost.close(); }
 
+  // R1 and R2: a long session must not push a live history entry out of the handle store.
+  const longRun = await browser.newContext({ viewport: { width: 1280, height: 552 } });
+  const lr = await longRun.newPage();
+  try {
+    await openChapter(lr, 0);
+    for (let i = 0; i < 110; i++) {
+      await lr.locator('.cell').nth(0).click();
+      await lr.locator('dialog.day[open]').waitFor();
+      await lr.keyboard.press('Escape');
+      await lr.waitForFunction(() => !document.querySelector('dialog[open]'));
+    }
+    await lr.goBack();
+    await lr.getByRole('heading', { name: 'Chapters' }).waitFor({ timeout: 4000 }).catch(() => {});
+    note('V02 edges Back after 110 day open and close cycles still reaches the chapter list', (await state(lr)).h1 === 'Chapters', JSON.stringify(await state(lr)));
+    await openChapter(lr, 0);
+    for (let i = 0; i < 60; i++) { await lr.getByRole('button', { name: /^Next/ }).click(); await lr.getByRole('button', { name: 'Previous chapter' }).click(); }
+    await lr.goBack();
+    await lr.getByRole('heading', { name: 'Chapters' }).waitFor({ timeout: 4000 }).catch(() => {});
+    note('V02 edges Back after 120 Next and Previous moves still reaches the chapter list', (await state(lr)).h1 === 'Chapters', JSON.stringify(await state(lr)));
+  } finally { await longRun.close(); }
+
+  // R3: a callback address that is not a page yet must not keep the protocol query or hash.
+  const cb = await browser.newContext({ viewport: { width: 1280, height: 552 } });
+  const cp = await cb.newPage();
+  try {
+    await cp.goto(origin + '/app/callback?code=FAKE_CODE&state=FAKE_STATE#FAKE_FRAGMENT');
+    await cp.getByRole('heading', { name: 'Page not found' }).waitFor();
+    note('V02 edges /app/callback keeps no query or hash in the address', await cp.evaluate(() => location.search === '' && location.hash === '' && !location.href.includes('FAKE')), await cp.evaluate(() => location.href));
+    // A path that starts with two slashes must not be read as another host.
+    await cp.goto(origin + '//example.test/path?code=FAKE_CODE#FAKE_FRAGMENT');
+    await cp.getByRole('heading', { name: 'Page not found' }).waitFor({ timeout: 4000 });
+    note('V02 edges a missing path that starts with two slashes still renders and keeps no query or hash', await cp.evaluate(() => location.pathname === '//example.test/path' && location.origin === ('http://127.0.0.1:' + location.port) && location.search === '' && location.hash === ''), await cp.evaluate(() => location.href));
+  } finally { await cb.close(); }
+
   // A short phone, so the page scrolls: opening and closing a surface must not move it.
   const phone = await browser.newContext({ viewport: { width: 360, height: 420 }, hasTouch: true, isMobile: true });
   const small = await phone.newPage();

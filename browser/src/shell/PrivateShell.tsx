@@ -77,7 +77,8 @@ export function PrivateShell() {
     const overlay = Object.keys(patch).every(key => key === 'day');
     // A dialog opens over the same page, so its place keeps the scroll: Forward then reopens it where it was.
     const next: Place = { ...current.place, ...patch, focus: null, scroll: overlay ? scrollY : 0 };
-    const handle = handles.save(next);
+    // The store follows the history stack: a replace frees the handle it replaces, a push frees what Forward could have reached.
+    const handle = options.replace ? handles.replace(current.handle, next) : handles.push(current.handle, next);
     history[options.replace ? 'replaceState' : 'pushState']({ handle }, '');
     arrival.current = overlay ? 'overlay' : 'arrive';
     setState({ status: 'ready', handle, place: next });

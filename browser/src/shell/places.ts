@@ -20,6 +20,10 @@ export const entryPlace: Place = { view: 'entry', chapter: 0, day: null, week: 0
 
 export interface HandleStore {
   save(place: Place): string;
+  /** A move that adds a history entry after `from`. Entries that Forward could have reached from `from` are freed. */
+  push(from: string | undefined, place: Place): string;
+  /** A move that takes the place of the entry `from`. The handle it replaces is freed. */
+  replace(from: string, place: Place): string;
   /** A copy of the place, or undefined when the handle is unknown, evicted, or not a handle at all. */
   read(handle: unknown): Place | undefined;
   update(handle: string, patch: Partial<Place>): void;
@@ -36,15 +40,33 @@ export function createHandleStore(options: { limit?: number; makeId?: () => stri
   const limit = options.limit ?? 100;
   const makeId = options.makeId ?? randomId;
   const places = new Map<string, Place>();
+  // The handles of this document's history entries, oldest first, as far as this page has seen them. A reload empties it.
+  let trail: string[] = [];
   // Reading or updating a place marks it as recent, so the places in use stay and the oldest unused ones go first.
   const touch = (handle: string, place: Place) => { places.delete(handle); places.set(handle, place); };
+  const save = (place: Place) => {
+    let handle = makeId();
+    while (places.has(handle)) handle = makeId(); // An id is never reused for another place.
+    places.set(handle, { ...place });
+    // The least recently used places go first. A handle that fell out of the store reads as lost.
+    while (places.size > limit) places.delete(places.keys().next().value!);
+    return handle;
+  };
   return {
-    save(place) {
-      let handle = makeId();
-      while (places.has(handle)) handle = makeId(); // An id is never reused for another place.
-      places.set(handle, { ...place });
-      // The least recently used places go first. A handle that fell out of the store reads as lost.
-      while (places.size > limit) places.delete(places.keys().next().value!);
+    save,
+    push(from, place) {
+      const at = from === undefined ? -1 : trail.indexOf(from);
+      if (at >= 0) for (const gone of trail.splice(at + 1)) places.delete(gone);
+      else trail = from === undefined ? [] : [from];
+      const handle = save(place);
+      trail.push(handle);
+      return handle;
+    },
+    replace(from, place) {
+      const at = trail.indexOf(from);
+      places.delete(from);
+      const handle = save(place);
+      if (at >= 0) trail[at] = handle; else trail = [handle];
       return handle;
     },
     read(handle) {

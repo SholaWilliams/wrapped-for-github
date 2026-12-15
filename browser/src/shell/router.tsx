@@ -2,6 +2,7 @@
 // this only makes in-app moves keep the page, so the audio root is never rebuilt.
 import { useSyncExternalStore } from 'react';
 import type { AnchorHTMLAttributes, MouseEvent } from 'react';
+import { routeFor } from './routes.ts';
 
 const listeners = new Set<() => void>();
 export const notify = () => listeners.forEach(listener => listener());
@@ -26,6 +27,10 @@ const menuIsOpen = () => (history.state as { menu?: boolean } | null)?.menu === 
 export const useMenuOpen = () => useSyncExternalStore(subscribe, menuIsOpen);
 // An open menu is not restored by a reload: the page starts with the menu closed.
 if (menuIsOpen()) { const { menu: _menu, ...rest } = history.state as { menu: boolean }; history.replaceState(rest, ''); }
+
+// A path that is not a page, such as /app/callback before the sign-in task builds it, keeps no query and no hash:
+// a protocol code or state must not sit in the address bar or the history. This runs before the first render.
+if (routeFor(location.pathname).kind === 'missing' && (location.search || location.hash)) history.replaceState(history.state, '', location.origin + location.pathname); // Full URL: a path of //host/x would read as another host.
 
 export function openMenu() {
   // Only the place's handle is carried over. Nothing else that was in the entry is copied.
